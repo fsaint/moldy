@@ -1,0 +1,78 @@
+version: "3.8"
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: moldy-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Build the agent image (not run as a service)
+  agent-image:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+    image: moldy-agent:latest
+    profiles:
+      - build  # Only build when explicitly requested
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile.orchestrator
+    container_name: moldy-orchestrator
+    ports:
+      - "8080:8080"
+    environment:
+      - MOLDY_ENV=development
+      - MOLDY_DATABASE_URL=sqlite+aiosqlite:///data/moldy.db
+      - MOLDY_REDIS_URL=redis://redis:6379
+      - MOLDY_SECRET_KEY=${MOLDY_SECRET_KEY:-development-secret-key-change-in-production}
+      - MOLDY_LOG_LEVEL=INFO
+    volumes:
+      - ./data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  security-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.orchestrator
+    container_name: moldy-security-agent
+    command: ["python", "-m", "moldy.security_agent.agent"]
+    environment:
+      - MOLDY_ENV=development
+      - MOLDY_DATABASE_URL=sqlite+aiosqlite:///data/moldy.db
+      - MOLDY_REDIS_URL=redis://redis:6379
+      - MOLDY_SECRET_KEY=${MOLDY_SECRET_KEY:-development-secret-key-change-in-production}
+    volumes:
+      - ./data:/app/data
+      - ./audit_logs:/app/audit_logs
+    depends_on:
+      - redis
+      - orchestrator
+    restart: always  # Always restart for self-healing
+
+volumes:
+  redis_data:
+
+networks:
+  default:
+    name: moldy-network

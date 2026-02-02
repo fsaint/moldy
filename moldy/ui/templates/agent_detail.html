@@ -1,0 +1,359 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between">
+        <div class="flex items-center space-x-4">
+            <a href="/ui" class="text-gray-400 hover:text-white">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+                </svg>
+            </a>
+            <div class="w-12 h-12 rounded-full bg-gray-700 flex items-center justify-center text-2xl">
+                🤖
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold text-white">{{ agent.name }}</h1>
+                <p class="text-gray-400 text-sm">{{ agent.id }}</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-3">
+            <span class="px-3 py-1 rounded-full text-sm
+                {% if agent.status == 'active' %}bg-green-900 text-green-300
+                {% elif agent.status == 'stopped' %}bg-yellow-900 text-yellow-300
+                {% elif agent.status == 'error' %}bg-red-900 text-red-300
+                {% else %}bg-blue-900 text-blue-300{% endif %}">
+                {{ agent.status }}
+            </span>
+            {% if agent.status != 'active' %}
+            <button onclick="startAgent('{{ agent.id }}')" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg">
+                Start Agent
+            </button>
+            {% else %}
+            <button onclick="stopAgent('{{ agent.id }}')" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg">
+                Stop Agent
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Agent Info -->
+        <div class="lg:col-span-1 space-y-6">
+            <!-- Details Card -->
+            <div class="bg-gray-800 rounded-lg border border-gray-700 p-4">
+                <h3 class="text-lg font-semibold text-white mb-4">Details</h3>
+                <dl class="space-y-3">
+                    <div>
+                        <dt class="text-sm text-gray-400">Role</dt>
+                        <dd class="text-white mt-1">{{ agent.role }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-sm text-gray-400">Model</dt>
+                        <dd class="text-white mt-1">{{ agent.model or 'Default' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-sm text-gray-400">Tools</dt>
+                        <dd class="mt-1 flex flex-wrap gap-1">
+                            {% for tool in agent.tools %}
+                            <span class="px-2 py-0.5 text-xs bg-gray-700 rounded text-gray-300">{{ tool }}</span>
+                            {% else %}
+                            <span class="text-gray-500 text-sm">No tools assigned</span>
+                            {% endfor %}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-sm text-gray-400">Container ID</dt>
+                        <dd class="text-white mt-1 font-mono text-sm">{{ agent.container_id[:12] if agent.container_id else 'Not running' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-sm text-gray-400">Created</dt>
+                        <dd class="text-white mt-1">{{ agent.created_at }}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="bg-gray-800 rounded-lg border border-gray-700 p-4">
+                <h3 class="text-lg font-semibold text-white mb-4">Actions</h3>
+                <div class="space-y-2">
+                    <button onclick="restartAgent('{{ agent.id }}')" class="w-full text-left px-3 py-2 rounded hover:bg-gray-700 text-gray-300 flex items-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                        Restart
+                    </button>
+                    <button onclick="viewLogs()" class="w-full text-left px-3 py-2 rounded hover:bg-gray-700 text-gray-300 flex items-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        View Logs
+                    </button>
+                    <button onclick="killAgent('{{ agent.id }}')" class="w-full text-left px-3 py-2 rounded hover:bg-red-900 text-red-400 flex items-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                        Emergency Kill
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Interface -->
+        <div class="lg:col-span-2 bg-gray-800 rounded-lg border border-gray-700 flex flex-col" style="height: 600px;">
+            <div class="p-4 border-b border-gray-700">
+                <h3 class="text-lg font-semibold text-white">Chat</h3>
+                <p class="text-gray-400 text-sm">Send messages to interact with the agent</p>
+            </div>
+
+            <!-- Messages -->
+            <div id="messages" class="flex-1 overflow-y-auto p-4 space-y-4">
+                <div class="text-center text-gray-500 py-8">
+                    {% if agent.status == 'active' %}
+                    <p>Send a message to start chatting with {{ agent.name }}</p>
+                    {% else %}
+                    <p>Start the agent to begin chatting</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Input -->
+            <div class="p-4 border-t border-gray-700">
+                <form id="chatForm" onsubmit="sendMessage(event)" class="flex space-x-3">
+                    <input type="text" id="messageInput"
+                        class="flex-1 bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-primary"
+                        placeholder="Type a message..."
+                        {% if agent.status != 'active' %}disabled{% endif %}>
+                    <button type="submit"
+                        class="bg-primary hover:bg-indigo-600 text-white px-6 py-2 rounded-lg disabled:opacity-50"
+                        {% if agent.status != 'active' %}disabled{% endif %}>
+                        Send
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Logs Modal -->
+<div id="logsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-gray-800 rounded-lg w-full max-w-4xl mx-4 border border-gray-700 max-h-[80vh] flex flex-col">
+        <div class="p-4 border-b border-gray-700 flex justify-between items-center">
+            <h2 class="text-xl font-bold text-white">Agent Logs</h2>
+            <button onclick="closeLogsModal()" class="text-gray-400 hover:text-white">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+        <div id="logsContent" class="flex-1 overflow-y-auto p-4 font-mono text-sm text-gray-300 bg-gray-900">
+            Loading logs...
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const API_BASE = '/agents';
+    const AGENT_ID = '{{ agent.id }}';
+    let ws = null;
+
+    // Initialize WebSocket connection
+    function initWebSocket() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/ui/ws/${AGENT_ID}`;
+
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+            console.log('WebSocket connected');
+        };
+
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.type === 'response') {
+                addMessage('assistant', data.content);
+            }
+        };
+
+        ws.onclose = () => {
+            console.log('WebSocket closed, reconnecting...');
+            setTimeout(initWebSocket, 3000);
+        };
+    }
+
+    function addMessage(role, content) {
+        const messagesDiv = document.getElementById('messages');
+
+        // Clear placeholder if present
+        if (messagesDiv.querySelector('.text-center')) {
+            messagesDiv.innerHTML = '';
+        }
+
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `chat-message flex ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+
+        const bubbleClass = role === 'user'
+            ? 'bg-primary text-white'
+            : 'bg-gray-700 text-gray-100';
+
+        messageDiv.innerHTML = `
+            <div class="max-w-[70%] ${bubbleClass} rounded-lg px-4 py-2">
+                <div class="text-xs text-opacity-75 mb-1">${role === 'user' ? 'You' : '{{ agent.name }}'}</div>
+                <div class="whitespace-pre-wrap">${content}</div>
+            </div>
+        `;
+
+        messagesDiv.appendChild(messageDiv);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    async function sendMessage(event) {
+        event.preventDefault();
+        const input = document.getElementById('messageInput');
+        const text = input.value.trim();
+
+        if (!text) return;
+
+        addMessage('user', text);
+        input.value = '';
+
+        try {
+            const response = await fetch(`${API_BASE}/${AGENT_ID}/message`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                },
+                body: JSON.stringify({ text })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                addMessage('assistant', data.response);
+            } else {
+                const error = await response.json();
+                addMessage('assistant', `Error: ${error.detail || error.message}`);
+            }
+        } catch (error) {
+            addMessage('assistant', `Error: ${error.message}`);
+        }
+    }
+
+    async function startAgent(id) {
+        try {
+            const response = await fetch(`${API_BASE}/${id}/start`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                }
+            });
+
+            if (response.ok) {
+                window.location.reload();
+            } else {
+                const error = await response.json();
+                alert('Error: ' + (error.detail || error.message));
+            }
+        } catch (error) {
+            alert('Error starting agent: ' + error.message);
+        }
+    }
+
+    async function stopAgent(id) {
+        try {
+            const response = await fetch(`${API_BASE}/${id}/stop`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                }
+            });
+
+            if (response.ok) {
+                window.location.reload();
+            } else {
+                const error = await response.json();
+                alert('Error: ' + (error.detail || error.message));
+            }
+        } catch (error) {
+            alert('Error stopping agent: ' + error.message);
+        }
+    }
+
+    async function restartAgent(id) {
+        try {
+            const response = await fetch(`${API_BASE}/${id}/restart`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                }
+            });
+
+            if (response.ok) {
+                window.location.reload();
+            } else {
+                const error = await response.json();
+                alert('Error: ' + (error.detail || error.message));
+            }
+        } catch (error) {
+            alert('Error restarting agent: ' + error.message);
+        }
+    }
+
+    async function killAgent(id) {
+        if (!confirm('Are you sure you want to emergency kill this agent? This action cannot be undone.')) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_BASE}/${id}/kill`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                }
+            });
+
+            if (response.ok) {
+                window.location.reload();
+            } else {
+                const error = await response.json();
+                alert('Error: ' + (error.detail || error.message));
+            }
+        } catch (error) {
+            alert('Error killing agent: ' + error.message);
+        }
+    }
+
+    function viewLogs() {
+        document.getElementById('logsModal').classList.remove('hidden');
+        document.getElementById('logsModal').classList.add('flex');
+        // In production, would fetch actual logs
+        document.getElementById('logsContent').innerHTML = `
+            <div class="text-gray-400">
+                [2024-01-01 12:00:00] Agent started<br>
+                [2024-01-01 12:00:01] Connected to Redis<br>
+                [2024-01-01 12:00:02] Ready for messages<br>
+            </div>
+        `;
+    }
+
+    function closeLogsModal() {
+        document.getElementById('logsModal').classList.add('hidden');
+        document.getElementById('logsModal').classList.remove('flex');
+    }
+
+    // Initialize
+    {% if agent.status == 'active' %}
+    initWebSocket();
+    {% endif %}
+
+    // Close modal on escape
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeLogsModal();
+        }
+    });
+</script>
+{% endblock %}

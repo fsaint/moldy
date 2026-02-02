@@ -1,0 +1,21 @@
+{
+  "agent": {
+    "model": "anthropic/claude-sonnet-4-20250514",
+    "systemPrompt": "You are a helpful AI agent managed by Moldy orchestrator.",
+    "thinking": "high"
+  },
+  "gateway": {
+    "port": 18789,
+    "host": "0.0.0.0"
+  },
+  "security": {
+    "sandbox": true,
+    "auditLog": true
+  },
+  "tools": {
+    "browser": {
+      "enabled": true,
+      "headless": true
+    }
+  }
+}

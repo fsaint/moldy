@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex justify-between items-center">
+        <div>
+            <h1 class="text-2xl font-bold text-white">Agents</h1>
+            <p class="text-gray-400 mt-1">Manage your AI agents</p>
+        </div>
+        <button onclick="openCreateModal()" class="bg-primary hover:bg-indigo-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+            </svg>
+            <span>Create Agent</span>
+        </button>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="bg-gray-800 rounded-lg p-4 border border-gray-700">
+            <div class="text-gray-400 text-sm">Total Agents</div>
+            <div class="text-2xl font-bold text-white">{{ agents | length }}</div>
+        </div>
+        <div class="bg-gray-800 rounded-lg p-4 border border-gray-700">
+            <div class="text-gray-400 text-sm">Active</div>
+            <div class="text-2xl font-bold text-green-500">{{ agents | selectattr('status', 'equalto', 'active') | list | length }}</div>
+        </div>
+        <div class="bg-gray-800 rounded-lg p-4 border border-gray-700">
+            <div class="text-gray-400 text-sm">Stopped</div>
+            <div class="text-2xl font-bold text-yellow-500">{{ agents | selectattr('status', 'equalto', 'stopped') | list | length }}</div>
+        </div>
+        <div class="bg-gray-800 rounded-lg p-4 border border-gray-700">
+            <div class="text-gray-400 text-sm">Error</div>
+            <div class="text-2xl font-bold text-red-500">{{ agents | selectattr('status', 'equalto', 'error') | list | length }}</div>
+        </div>
+    </div>
+
+    <!-- Agents Table -->
+    <div class="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-700">
+            <thead class="bg-gray-750">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Agent</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Role</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Status</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Tools</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-700">
+                {% for agent in agents %}
+                <tr class="hover:bg-gray-750">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-lg">
+                                🤖
+                            </div>
+                            <div class="ml-4">
+                                <a href="/ui/agents/{{ agent.id }}" class="text-sm font-medium text-white hover:text-primary">
+                                    {{ agent.name }}
+                                </a>
+                                <div class="text-xs text-gray-400">{{ agent.id[:8] }}...</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="text-sm text-gray-300 max-w-xs truncate" title="{{ agent.role }}">
+                            {{ agent.role[:50] }}{% if agent.role | length > 50 %}...{% endif %}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded-full
+                            {% if agent.status == 'active' %}bg-green-900 text-green-300
+                            {% elif agent.status == 'stopped' %}bg-yellow-900 text-yellow-300
+                            {% elif agent.status == 'error' %}bg-red-900 text-red-300
+                            {% else %}bg-blue-900 text-blue-300{% endif %}">
+                            {{ agent.status }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-wrap gap-1">
+                            {% for tool in agent.tools %}
+                            <span class="px-2 py-0.5 text-xs bg-gray-700 rounded text-gray-300">{{ tool }}</span>
+                            {% endfor %}
+                            {% if not agent.tools %}
+                            <span class="text-gray-500 text-xs">No tools</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        <div class="flex space-x-2">
+                            {% if agent.status != 'active' %}
+                            <button onclick="startAgent('{{ agent.id }}')" class="text-green-400 hover:text-green-300" title="Start">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </button>
+                            {% else %}
+                            <button onclick="stopAgent('{{ agent.id }}')" class="text-yellow-400 hover:text-yellow-300" title="Stop">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </button>
+                            {% endif %}
+                            <a href="/ui/agents/{{ agent.id }}" class="text-blue-400 hover:text-blue-300" title="View">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                                </svg>
+                            </a>
+                            <button onclick="deleteAgent('{{ agent.id }}', '{{ agent.name }}')" class="text-red-400 hover:text-red-300" title="Delete">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="px-6 py-12 text-center text-gray-400">
+                        <div class="text-4xl mb-4">🤖</div>
+                        <p>No agents yet. Create your first agent to get started!</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Create Agent Modal -->
+<div id="createModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-gray-800 rounded-lg p-6 w-full max-w-md mx-4 border border-gray-700">
+        <h2 class="text-xl font-bold text-white mb-4">Create New Agent</h2>
+        <form id="createForm" onsubmit="createAgent(event)">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-1">Name</label>
+                    <input type="text" name="name" required
+                        class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-primary">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-1">Role</label>
+                    <textarea name="role" required rows="3"
+                        class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-primary"
+                        placeholder="Describe what this agent should do..."></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-1">Tools</label>
+                    <div class="space-y-2">
+                        <label class="flex items-center">
+                            <input type="checkbox" name="tools" value="browser" class="rounded bg-gray-700 border-gray-600">
+                            <span class="ml-2 text-sm text-gray-300">Browser (web browsing)</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end space-x-3 mt-6">
+                <button type="button" onclick="closeCreateModal()" class="px-4 py-2 text-gray-400 hover:text-white">Cancel</button>
+                <button type="submit" class="bg-primary hover:bg-indigo-600 text-white px-4 py-2 rounded-lg">Create</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const API_BASE = '/agents';
+
+    function openCreateModal() {
+        document.getElementById('createModal').classList.remove('hidden');
+        document.getElementById('createModal').classList.add('flex');
+    }
+
+    function closeCreateModal() {
+        document.getElementById('createModal').classList.add('hidden');
+        document.getElementById('createModal').classList.remove('flex');
+        document.getElementById('createForm').reset();
+    }
+
+    async function createAgent(event) {
+        event.preventDefault();
+        const form = event.target;
+        const formData = new FormData(form);
+
+        const tools = formData.getAll('tools');
+        const data = {
+            name: formData.get('name'),
+            role: formData.get('role'),
+            tools: tools
+        };
+
+        try {
+            const response = await fetch(API_BASE, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok) {
+                window.location.reload();
+            } else {
+                const error = await response.json();
+                alert('Error: ' + (error.detail || error.message));
+            }
+        } catch (error) {
+            alert('Error creating agent: ' + error.message);
+        }
+    }
+
+    async function startAgent(id) {
+        try {
+            const response = await fetch(`${API_BASE}/${id}/start`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                }
+            });
+
+            if (response.ok) {
+                window.location.reload();
+            } else {
+                const error = await response.json();
+                alert('Error: ' + (error.detail || error.message));
+            }
+        } catch (error) {
+            alert('Error starting agent: ' + error.message);
+        }
+    }
+
+    async function stopAgent(id) {
+        try {
+            const response = await fetch(`${API_BASE}/${id}/stop`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                }
+            });
+
+            if (response.ok) {
+                window.location.reload();
+            } else {
+                const error = await response.json();
+                alert('Error: ' + (error.detail || error.message));
+            }
+        } catch (error) {
+            alert('Error stopping agent: ' + error.message);
+        }
+    }
+
+    async function deleteAgent(id, name) {
+        if (!confirm(`Are you sure you want to delete agent "${name}"?`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_BASE}/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                }
+            });
+
+            if (response.ok) {
+                window.location.reload();
+            } else {
+                const error = await response.json();
+                alert('Error: ' + (error.detail || error.message));
+            }
+        } catch (error) {
+            alert('Error deleting agent: ' + error.message);
+        }
+    }
+
+    // Close modal on escape key
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeCreateModal();
+        }
+    });
+
+    // Close modal on outside click
+    document.getElementById('createModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) {
+            closeCreateModal();
+        }
+    });
+</script>
+{% endblock %}

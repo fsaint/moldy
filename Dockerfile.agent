@@ -1,0 +1,46 @@
+FROM node:22-slim
+
+WORKDIR /agent
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    wget \
+    gnupg \
+    git \
+    python3 \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install OpenClaw globally
+RUN npm install -g openclaw@latest
+
+# Create non-root user
+RUN useradd -m -u 1000 agent && chown -R agent:agent /agent
+
+# Create OpenClaw config directory
+RUN mkdir -p /home/agent/.openclaw && chown -R agent:agent /home/agent/.openclaw
+
+# Copy the agent bridge and bootstrap script
+COPY moldy/agent_runtime/bootstrap.sh /agent/bootstrap.sh
+COPY moldy/agent_runtime/moldy_bridge.js /agent/moldy_bridge.js
+COPY moldy/agent_runtime/openclaw_config.json /agent/openclaw_config.json
+COPY moldy/agent_runtime/package.json /agent/package.json
+
+# Install bridge dependencies
+RUN cd /agent && npm install --production
+
+RUN chmod +x /agent/bootstrap.sh && chown -R agent:agent /agent/*
+
+# Switch to non-root user
+USER agent
+
+# Create workspace directory
+RUN mkdir -p /home/agent/.openclaw/workspace
+
+# Environment variables for OpenClaw
+ENV OPENCLAW_HOME=/home/agent/.openclaw
+ENV NODE_ENV=production
+
+# Security: Run the bootstrap script
+ENTRYPOINT ["/agent/bootstrap.sh"]
