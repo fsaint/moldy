@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # Docker
     docker_network: str = "moldy-network"
     agent_image: str = "moldy-agent:latest"
-    container_memory_limit: str = "512m"
+    container_memory_limit: str = "2g"  # OpenClaw needs more memory
     container_cpu_limit: float = 0.5
 
     # Logging
@@ -61,6 +61,33 @@ class Settings(BaseSettings):
     security_agent_enabled: bool = True
     loop_detection_threshold: int = 10
     loop_detection_window_seconds: int = 60
+
+    # Telegram Notifications
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
+    telegram_notifications_enabled: bool = True
+
+    # OAuth Provider Credentials (for service integrations)
+    # Google OAuth (Gmail, Drive, Calendar)
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+
+    # Slack OAuth
+    slack_client_id: str | None = None
+    slack_client_secret: str | None = None
+
+    # GitHub OAuth
+    github_client_id: str | None = None
+    github_client_secret: str | None = None
+
+    # Notion OAuth
+    notion_client_id: str | None = None
+    notion_client_secret: str | None = None
+
+    @property
+    def telegram_configured(self) -> bool:
+        """Check if Telegram is properly configured."""
+        return bool(self.telegram_bot_token and self.telegram_chat_id)
 
     @field_validator("audit_log_path", mode="before")
     @classmethod

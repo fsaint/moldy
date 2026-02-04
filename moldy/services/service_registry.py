@@ -30,6 +30,111 @@ class ServiceStatus(str, Enum):
     ERROR = "error"
 
 
+# Available scopes for each service with human-readable descriptions
+# Format: "short_name": {"scope": "full.scope.url", "description": "What it allows"}
+SERVICE_SCOPES = {
+    "gmail": {
+        "read": {
+            "scope": "https://www.googleapis.com/auth/gmail.readonly",
+            "description": "Read emails and labels",
+        },
+        "send": {
+            "scope": "https://www.googleapis.com/auth/gmail.send",
+            "description": "Send emails on your behalf",
+        },
+        "compose": {
+            "scope": "https://www.googleapis.com/auth/gmail.compose",
+            "description": "Create and edit drafts",
+        },
+        "modify": {
+            "scope": "https://www.googleapis.com/auth/gmail.modify",
+            "description": "Read, send, delete, and manage labels",
+        },
+        "full": {
+            "scope": "https://mail.google.com/",
+            "description": "Full access to Gmail (read, send, delete, manage)",
+        },
+    },
+    "google_drive": {
+        "read": {
+            "scope": "https://www.googleapis.com/auth/drive.readonly",
+            "description": "View files in Drive",
+        },
+        "file": {
+            "scope": "https://www.googleapis.com/auth/drive.file",
+            "description": "View and manage files created by this app",
+        },
+        "full": {
+            "scope": "https://www.googleapis.com/auth/drive",
+            "description": "Full access to all Drive files",
+        },
+    },
+    "google_calendar": {
+        "read": {
+            "scope": "https://www.googleapis.com/auth/calendar.readonly",
+            "description": "View calendar events",
+        },
+        "events": {
+            "scope": "https://www.googleapis.com/auth/calendar.events",
+            "description": "View and edit events",
+        },
+        "full": {
+            "scope": "https://www.googleapis.com/auth/calendar",
+            "description": "Full access to calendars",
+        },
+    },
+    "slack": {
+        "read": {
+            "scope": "channels:read,users:read",
+            "description": "View channels and users",
+        },
+        "write": {
+            "scope": "chat:write",
+            "description": "Send messages",
+        },
+        "history": {
+            "scope": "channels:history",
+            "description": "View message history",
+        },
+        "files": {
+            "scope": "files:read,files:write",
+            "description": "Read and upload files",
+        },
+    },
+    "github": {
+        "read": {
+            "scope": "read:user,read:org",
+            "description": "Read user and organization info",
+        },
+        "repo": {
+            "scope": "repo",
+            "description": "Full access to repositories",
+        },
+        "repo_read": {
+            "scope": "public_repo",
+            "description": "Access public repositories only",
+        },
+        "gist": {
+            "scope": "gist",
+            "description": "Create and manage gists",
+        },
+        "workflow": {
+            "scope": "workflow",
+            "description": "Update GitHub Actions workflows",
+        },
+    },
+    "notion": {
+        "read": {
+            "scope": "",  # Notion uses integration capabilities, not scopes
+            "description": "Read pages and databases",
+        },
+        "write": {
+            "scope": "",
+            "description": "Read and write pages and databases",
+        },
+    },
+}
+
 # Service definitions - what services are available
 SERVICE_DEFINITIONS = {
     # Google Services
@@ -37,11 +142,8 @@ SERVICE_DEFINITIONS = {
         "name": "Gmail",
         "type": ServiceType.OAUTH2,
         "provider": "google",
-        "scopes": [
-            "https://www.googleapis.com/auth/gmail.readonly",
-            "https://www.googleapis.com/auth/gmail.send",
-            "https://www.googleapis.com/auth/gmail.compose",
-        ],
+        "default_scopes": ["read", "send"],  # Default scope names
+        "available_scopes": ["read", "send", "compose", "modify", "full"],
         "description": "Read and send emails via Gmail",
         "icon": "📧",
     },
@@ -49,10 +151,8 @@ SERVICE_DEFINITIONS = {
         "name": "Google Drive",
         "type": ServiceType.OAUTH2,
         "provider": "google",
-        "scopes": [
-            "https://www.googleapis.com/auth/drive.readonly",
-            "https://www.googleapis.com/auth/drive.file",
-        ],
+        "default_scopes": ["read", "file"],
+        "available_scopes": ["read", "file", "full"],
         "description": "Access files in Google Drive",
         "icon": "📁",
     },
@@ -60,10 +160,8 @@ SERVICE_DEFINITIONS = {
         "name": "Google Calendar",
         "type": ServiceType.OAUTH2,
         "provider": "google",
-        "scopes": [
-            "https://www.googleapis.com/auth/calendar.readonly",
-            "https://www.googleapis.com/auth/calendar.events",
-        ],
+        "default_scopes": ["read", "events"],
+        "available_scopes": ["read", "events", "full"],
         "description": "Read and manage calendar events",
         "icon": "📅",
     },
@@ -72,7 +170,8 @@ SERVICE_DEFINITIONS = {
         "name": "Slack",
         "type": ServiceType.OAUTH2,
         "provider": "slack",
-        "scopes": ["chat:write", "channels:read", "users:read"],
+        "default_scopes": ["read", "write"],
+        "available_scopes": ["read", "write", "history", "files"],
         "description": "Send and receive Slack messages",
         "icon": "💬",
     },
@@ -102,7 +201,8 @@ SERVICE_DEFINITIONS = {
         "name": "GitHub",
         "type": ServiceType.OAUTH2,
         "provider": "github",
-        "scopes": ["repo", "read:user"],
+        "default_scopes": ["read", "repo"],
+        "available_scopes": ["read", "repo", "repo_read", "gist", "workflow"],
         "description": "Access GitHub repositories",
         "icon": "🐙",
     },
@@ -110,7 +210,8 @@ SERVICE_DEFINITIONS = {
         "name": "Notion",
         "type": ServiceType.OAUTH2,
         "provider": "notion",
-        "scopes": [],
+        "default_scopes": ["write"],
+        "available_scopes": ["read", "write"],
         "description": "Read and write Notion pages",
         "icon": "📝",
     },
@@ -349,13 +450,78 @@ class ServiceRegistry:
 
             return credentials
 
+    def get_available_scopes(self, service_id: str) -> list[dict[str, str]]:
+        """Get available scopes for a service with descriptions.
+
+        Returns list of {"name": "read", "description": "Read emails and labels"}
+        """
+        service_scopes = SERVICE_SCOPES.get(service_id, {})
+        return [
+            {"name": name, "description": info["description"]}
+            for name, info in service_scopes.items()
+        ]
+
+    def resolve_scopes(
+        self,
+        service_id: str,
+        scope_names: list[str] | None = None,
+    ) -> list[str]:
+        """Resolve scope short names to full OAuth scope strings.
+
+        Args:
+            service_id: The service ID (e.g., "gmail")
+            scope_names: List of scope short names (e.g., ["read", "send"])
+                        If None, uses the service's default scopes.
+
+        Returns:
+            List of full OAuth scope strings
+        """
+        service_def = SERVICE_DEFINITIONS.get(service_id)
+        if not service_def:
+            return []
+
+        service_scopes = SERVICE_SCOPES.get(service_id, {})
+
+        # Use default scopes if none specified
+        if scope_names is None:
+            scope_names = service_def.get("default_scopes", [])
+
+        # Resolve each scope name to its full scope string
+        resolved = []
+        for name in scope_names:
+            if name in service_scopes:
+                scope_str = service_scopes[name]["scope"]
+                # Handle comma-separated scopes (like Slack)
+                if "," in scope_str:
+                    resolved.extend(scope_str.split(","))
+                elif scope_str:  # Skip empty scopes (like Notion)
+                    resolved.append(scope_str)
+            else:
+                # If not a known short name, assume it's a full scope URL
+                resolved.append(name)
+
+        return resolved
+
     def generate_oauth_url(
         self,
         service_id: str,
         redirect_uri: str,
         state: str | None = None,
+        scopes: list[str] | None = None,
     ) -> str | None:
-        """Generate OAuth authorization URL for a service."""
+        """Generate OAuth authorization URL for a service.
+
+        Args:
+            service_id: The service ID (e.g., "gmail")
+            redirect_uri: OAuth callback URL
+            state: CSRF protection token (generated if not provided)
+            scopes: List of scope names (e.g., ["read", "send"]).
+                   If None, uses the service's default scopes.
+                   Can also include full scope URLs for custom scopes.
+
+        Returns:
+            Authorization URL or None if OAuth not available
+        """
         service_def = SERVICE_DEFINITIONS.get(service_id)
         if not service_def or service_def["type"] != ServiceType.OAUTH2:
             return None
@@ -371,13 +537,16 @@ class ServiceRegistry:
             return None
 
         state = state or secrets.token_urlsafe(32)
-        scopes = " ".join(service_def.get("scopes", []))
+
+        # Resolve scope names to full scope strings
+        resolved_scopes = self.resolve_scopes(service_id, scopes)
+        scope_string = " ".join(resolved_scopes)
 
         params = {
             "client_id": client_id,
             "redirect_uri": redirect_uri,
             "response_type": "code",
-            "scope": scopes,
+            "scope": scope_string,
             "state": state,
             "access_type": "offline",
             "prompt": "consent",
@@ -385,3 +554,97 @@ class ServiceRegistry:
 
         from urllib.parse import urlencode
         return f"{provider_config['auth_url']}?{urlencode(params)}"
+
+    async def refresh_service_tokens(
+        self,
+        agent_id: str,
+        service_id: str,
+    ) -> bool:
+        """Refresh OAuth tokens for a specific service.
+
+        Returns True if tokens were refreshed, False if refresh not needed or failed.
+        """
+        import httpx
+
+        service_def = SERVICE_DEFINITIONS.get(service_id)
+        if not service_def or service_def["type"] != ServiceType.OAUTH2:
+            return False
+
+        # Get current credentials
+        credentials = await self.get_service_credentials(agent_id, service_id)
+        if not credentials or "refresh_token" not in credentials:
+            return False
+
+        provider = service_def.get("provider")
+        provider_config = OAUTH_PROVIDERS.get(provider)
+        if not provider_config or "token_url" not in provider_config:
+            return False
+
+        # Get client credentials from settings
+        client_id = getattr(settings, f"{provider}_client_id", None)
+        client_secret = getattr(settings, f"{provider}_client_secret", None)
+        if not client_id or not client_secret:
+            return False
+
+        # Refresh tokens
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    provider_config["token_url"],
+                    data={
+                        "client_id": client_id,
+                        "client_secret": client_secret,
+                        "refresh_token": credentials["refresh_token"],
+                        "grant_type": "refresh_token",
+                    },
+                )
+
+                if response.status_code != 200:
+                    return False
+
+                tokens = response.json()
+
+                # Update credentials with new tokens
+                new_credentials = {
+                    **credentials,
+                    "access_token": tokens.get("access_token"),
+                }
+
+                # Some providers issue new refresh tokens
+                if "refresh_token" in tokens:
+                    new_credentials["refresh_token"] = tokens["refresh_token"]
+                if "expires_in" in tokens:
+                    new_credentials["expires_in"] = tokens["expires_in"]
+
+                # Store updated credentials
+                await self.provision_service(agent_id, service_id, new_credentials)
+                return True
+
+        except Exception:
+            return False
+
+    async def refresh_all_agent_tokens(
+        self,
+        agent_id: str,
+    ) -> dict[str, Any]:
+        """Refresh OAuth tokens for all services of an agent.
+
+        Returns dict with 'refreshed' and 'failed' lists.
+        """
+        services = await self.get_agent_services(agent_id)
+        refreshed = []
+        failed = []
+
+        for service in services:
+            service_id = service.get("service_id")
+            service_def = SERVICE_DEFINITIONS.get(service_id)
+
+            # Only refresh OAuth services
+            if service_def and service_def["type"] == ServiceType.OAUTH2:
+                try:
+                    if await self.refresh_service_tokens(agent_id, service_id):
+                        refreshed.append(service_id)
+                except Exception:
+                    failed.append(service_id)
+
+        return {"refreshed": refreshed, "failed": failed}

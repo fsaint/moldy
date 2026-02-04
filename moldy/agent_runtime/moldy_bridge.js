@@ -37,7 +37,7 @@ let gatewayProcess = null;
 async function startGateway() {
     console.log('[Bridge] Starting OpenClaw Gateway...');
 
-    gatewayProcess = spawn('openclaw', ['gateway', '--port', GATEWAY_PORT.toString(), '--verbose'], {
+    gatewayProcess = spawn('claude', ['--server', '--port', GATEWAY_PORT.toString()], {
         stdio: ['pipe', 'pipe', 'pipe'],
         env: { ...process.env }
     });

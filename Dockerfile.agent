@@ -2,45 +2,73 @@ FROM node:22-slim
 
 WORKDIR /agent
 
-# Install system dependencies
+# Install system dependencies including Chromium browser and Python for credential handling
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     curl \
-    wget \
-    gnupg \
     git \
+    procps \
+    openssh-client \
+    netcat-openbsd \
+    chromium \
+    chromium-sandbox \
+    fonts-liberation \
+    fonts-noto-color-emoji \
     python3 \
-    build-essential \
     && rm -rf /var/lib/apt/lists/*
+
+# Set Chromium environment variables for headless usage
+ENV CHROME_BIN=/usr/bin/chromium
+ENV CHROMIUM_FLAGS="--no-sandbox --disable-gpu --headless"
+
+# Install gogcli (Google CLI for Gmail/Calendar/Drive/etc)
+RUN curl -fsSL https://github.com/steipete/gogcli/releases/download/v0.9.0/gogcli_0.9.0_linux_amd64.tar.gz \
+    | tar -xz -C /usr/local/bin gog \
+    && chmod +x /usr/local/bin/gog
+
+# Configure git to use HTTPS instead of SSH for GitHub
+RUN git config --global url."https://github.com/".insteadOf git@github.com: && \
+    git config --global url."https://github.com/".insteadOf ssh://git@github.com/
 
 # Install OpenClaw globally
 RUN npm install -g openclaw@latest
 
-# Create non-root user
-RUN useradd -m -u 1000 agent && chown -R agent:agent /agent
+# Copy and build the Moldy OpenClaw plugin (agent management tools)
+COPY moldy/agent_runtime/openclaw-plugin /agent/openclaw-plugin
+WORKDIR /agent/openclaw-plugin
+RUN npm install && npm run build
 
-# Create OpenClaw config directory
-RUN mkdir -p /home/agent/.openclaw && chown -R agent:agent /home/agent/.openclaw
+# Pre-install the plugin to OpenClaw's extensions directory
+RUN mkdir -p /home/node/.openclaw/extensions/moldy-agent-tools && \
+    cp -r /agent/openclaw-plugin/* /home/node/.openclaw/extensions/moldy-agent-tools/
 
-# Copy the agent bridge and bootstrap script
-COPY moldy/agent_runtime/bootstrap.sh /agent/bootstrap.sh
-COPY moldy/agent_runtime/moldy_bridge.js /agent/moldy_bridge.js
-COPY moldy/agent_runtime/openclaw_config.json /agent/openclaw_config.json
-COPY moldy/agent_runtime/package.json /agent/package.json
+# Copy and build the Moldy bridge skill
+COPY moldy/agent_runtime/moldy-skill /agent/moldy-skill
+WORKDIR /agent/moldy-skill
+RUN npm install && npm run build
 
-# Install bridge dependencies
-RUN cd /agent && npm install --production
+WORKDIR /agent
 
-RUN chmod +x /agent/bootstrap.sh && chown -R agent:agent /agent/*
+# Copy entrypoint
+COPY moldy/agent_runtime/entrypoint.sh /agent/entrypoint.sh
+RUN chmod +x /agent/entrypoint.sh
+
+# Use existing node user (UID 1000) and create OpenClaw directories
+RUN mkdir -p /home/node/.openclaw /home/node/.config/openclaw /home/node/.config/gog \
+    && chown -R node:node /home/node /agent
+
+# Create secrets mount point (will be mounted read-only at runtime)
+RUN mkdir -p /run/secrets && chown node:node /run/secrets
 
 # Switch to non-root user
-USER agent
+USER node
 
-# Create workspace directory
-RUN mkdir -p /home/agent/.openclaw/workspace
-
-# Environment variables for OpenClaw
-ENV OPENCLAW_HOME=/home/agent/.openclaw
+# Environment variables
 ENV NODE_ENV=production
+ENV OPENCLAW_HOME=/home/node/.openclaw
 
-# Security: Run the bootstrap script
-ENTRYPOINT ["/agent/bootstrap.sh"]
+# Expose OpenClaw Gateway port
+EXPOSE 18789
+
+# Run entrypoint
+ENTRYPOINT ["/agent/entrypoint.sh"]

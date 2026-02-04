@@ -1,6 +1,12 @@
 """Docker runtime service - manages agent containers."""
 
 import asyncio
+import json
+import os
+import shutil
+import stat
+import tempfile
+from pathlib import Path
 from typing import Any
 
 import docker
@@ -11,6 +17,9 @@ from moldy.core.config import settings
 from moldy.core.exceptions import ContainerError as MoldyContainerError
 from moldy.core.exceptions import ContainerNotFoundError
 from moldy.db.models import Agent
+
+# Base directory for agent secrets (tmpfs recommended in production)
+SECRETS_BASE_DIR = Path(os.environ.get("MOLDY_SECRETS_DIR", "/tmp/moldy-secrets"))
 
 
 class DockerRuntime:
@@ -53,8 +62,16 @@ class DockerRuntime:
             elif model.startswith("gpt"):
                 model = f"openai/{model}"
 
-        # Get provisioned service credentials
-        service_env = await self._get_service_environment(agent.id)
+        # Set up secure credential files instead of environment variables
+        secrets_dir, service_env = await self._prepare_secrets(agent.id)
+
+        # Build volume mounts
+        volumes = {}
+        if secrets_dir:
+            volumes[str(secrets_dir)] = {
+                "bind": "/run/secrets",
+                "mode": "ro",  # Read-only mount
+            }
 
         # Container configuration with security hardening
         container_config = {
@@ -71,14 +88,15 @@ class DockerRuntime:
                 # Connection settings
                 "REDIS_URL": settings.redis_url,
                 "ORCHESTRATOR_URL": f"http://orchestrator:{settings.api_port}",
+                "MOLDY_API_URL": f"http://orchestrator:{settings.api_port}",
                 "GATEWAY_PORT": "18789",
-                # LLM API keys
+                # LLM API keys (still as env vars for now - handled by OpenClaw)
                 "ANTHROPIC_API_KEY": settings.anthropic_api_key or "",
                 "OPENAI_API_KEY": settings.openai_api_key or "",
                 # OpenClaw settings
-                "OPENCLAW_HOME": "/home/agent/.openclaw",
+                "OPENCLAW_HOME": "/home/node/.openclaw",
                 "NODE_ENV": "production",
-                # Provisioned service credentials
+                # Service credential file paths (not the credentials themselves)
                 **service_env,
             },
             "labels": {
@@ -86,8 +104,11 @@ class DockerRuntime:
                 "moldy.agent.name": agent.name,
                 "moldy.managed": "true",
             },
+            # Volume mounts for secrets
+            "volumes": volumes,
             # Security hardening
-            "read_only": True,  # Read-only root filesystem
+            # Note: read_only disabled for OpenClaw which needs to write config
+            "read_only": False,  # TODO: Re-enable with proper volume mounts
             "privileged": False,  # No privileged mode
             "cap_drop": ["ALL"],  # Drop all capabilities
             "security_opt": ["no-new-privileges:true"],  # Prevent privilege escalation
@@ -127,6 +148,9 @@ class DockerRuntime:
                 f"Agent image '{settings.agent_image}' not found. Run 'docker build' first."
             )
         except ContainerError as e:
+            # Clean up secrets on failure
+            if secrets_dir and secrets_dir.exists():
+                shutil.rmtree(secrets_dir, ignore_errors=True)
             raise MoldyContainerError(f"Failed to create container: {e}")
 
     async def stop_container(self, container_id: str, timeout: int = 10) -> None:
@@ -137,10 +161,19 @@ class DockerRuntime:
                 None,
                 lambda: self.client.containers.get(container_id),
             )
+
+            # Get agent ID from labels for secret cleanup
+            agent_id = container.labels.get("moldy.agent.id")
+
             await loop.run_in_executor(
                 None,
                 lambda: container.stop(timeout=timeout),
             )
+
+            # Clean up secret files after container stops
+            if agent_id:
+                await self._cleanup_secrets(agent_id)
+
         except NotFound:
             raise ContainerNotFoundError(container_id)
 
@@ -260,81 +293,95 @@ class DockerRuntime:
 
         return count
 
-    async def _get_service_environment(self, agent_id: str) -> dict[str, str]:
-        """Get environment variables for provisioned services.
+    async def _prepare_secrets(self, agent_id: str) -> tuple[Path | None, dict[str, str]]:
+        """Prepare secure credential files for an agent container.
 
-        This injects service credentials into the container environment
-        so the OpenClaw agent can access them.
+        Instead of passing credentials as environment variables, we write them
+        to files in a tmpfs directory that gets mounted read-only into the container.
+
+        Returns:
+            Tuple of (secrets_directory, environment_variables)
+            The environment variables contain paths to secret files, not the secrets themselves.
         """
         from moldy.services.service_registry import ServiceRegistry
 
         registry = ServiceRegistry()
         credentials = await registry.get_all_agent_credentials(agent_id)
 
-        env = {}
+        if not credentials:
+            return None, {}
 
-        # Map service credentials to environment variables
-        service_env_mapping = {
-            # Google services
-            "gmail": {
-                "access_token": "GOOGLE_ACCESS_TOKEN",
-                "refresh_token": "GOOGLE_REFRESH_TOKEN",
-            },
-            "google_drive": {
-                "access_token": "GOOGLE_ACCESS_TOKEN",
-                "refresh_token": "GOOGLE_REFRESH_TOKEN",
-            },
-            "google_calendar": {
-                "access_token": "GOOGLE_ACCESS_TOKEN",
-                "refresh_token": "GOOGLE_REFRESH_TOKEN",
-            },
+        # Create secrets directory for this agent
+        secrets_dir = SECRETS_BASE_DIR / agent_id
+        secrets_dir.mkdir(parents=True, exist_ok=True)
+        # Restrict access to owner only
+        os.chmod(secrets_dir, stat.S_IRWXU)
+
+        env = {}
+        enabled_services = []
+
+        # Mapping of service credentials to file names and env var names
+        service_file_mapping = {
+            # Google services (all share the same token files)
+            "gmail": {"token_file": "google_token", "env_prefix": "GOOGLE"},
+            "google_drive": {"token_file": "google_token", "env_prefix": "GOOGLE"},
+            "google_calendar": {"token_file": "google_token", "env_prefix": "GOOGLE"},
             # Communication channels
-            "slack": {
-                "access_token": "SLACK_TOKEN",
-                "bot_token": "SLACK_BOT_TOKEN",
-            },
-            "discord": {
-                "api_key": "DISCORD_BOT_TOKEN",
-                "bot_token": "DISCORD_BOT_TOKEN",
-            },
-            "telegram": {
-                "api_key": "TELEGRAM_BOT_TOKEN",
-                "bot_token": "TELEGRAM_BOT_TOKEN",
-            },
+            "slack": {"token_file": "slack_token", "env_prefix": "SLACK"},
+            "discord": {"token_file": "discord_token", "env_prefix": "DISCORD"},
+            "telegram": {"token_file": "telegram_token", "env_prefix": "TELEGRAM"},
             # Other services
-            "github": {
-                "access_token": "GITHUB_TOKEN",
-            },
-            "notion": {
-                "access_token": "NOTION_TOKEN",
-            },
-            "linear": {
-                "api_key": "LINEAR_API_KEY",
-            },
+            "github": {"token_file": "github_token", "env_prefix": "GITHUB"},
+            "notion": {"token_file": "notion_token", "env_prefix": "NOTION"},
+            "linear": {"token_file": "linear_token", "env_prefix": "LINEAR"},
         }
 
-        # Also track which services are enabled
-        enabled_services = []
+        written_files = set()
 
         for service_id, creds in credentials.items():
             enabled_services.append(service_id)
-            mapping = service_env_mapping.get(service_id, {})
+            mapping = service_file_mapping.get(service_id, {
+                "token_file": f"{service_id}_token",
+                "env_prefix": service_id.upper(),
+            })
 
-            for cred_key, env_key in mapping.items():
-                if cred_key in creds:
-                    env[env_key] = creds[cred_key]
+            token_file = mapping["token_file"]
+            env_prefix = mapping["env_prefix"]
 
-            # For any unmapped credentials, use a generic format
-            for cred_key, value in creds.items():
-                if cred_key not in mapping:
-                    generic_key = f"{service_id.upper()}_{cred_key.upper()}"
-                    env[generic_key] = str(value)
+            # Only write each file once (Google services share the same file)
+            if token_file not in written_files:
+                secret_path = secrets_dir / token_file
+                # Write credentials as JSON
+                with open(secret_path, "w") as f:
+                    json.dump(creds, f)
+                # Make file read-only
+                os.chmod(secret_path, stat.S_IRUSR)
+                written_files.add(token_file)
+
+            # Set environment variable pointing to the secret file
+            env[f"{env_prefix}_TOKEN_FILE"] = f"/run/secrets/{token_file}"
 
         # Tell the agent which services are available
         if enabled_services:
             env["AGENT_SERVICES"] = ",".join(enabled_services)
 
-        return env
+        return secrets_dir, env
+
+    async def _cleanup_secrets(self, agent_id: str) -> None:
+        """Clean up secret files for an agent."""
+        secrets_dir = SECRETS_BASE_DIR / agent_id
+        if secrets_dir.exists():
+            shutil.rmtree(secrets_dir, ignore_errors=True)
+
+    async def _get_service_environment(self, agent_id: str) -> dict[str, str]:
+        """Get environment variables for provisioned services.
+
+        DEPRECATED: Use _prepare_secrets() instead for secure credential handling.
+        This method is kept for backwards compatibility but now returns empty dict.
+        Credentials are mounted as files, not passed as environment variables.
+        """
+        # Return empty - credentials are now handled via _prepare_secrets()
+        return {}
 
     async def verify_hardening(self, container_id: str) -> dict[str, bool]:
         """Verify container security hardening."""

@@ -1,0 +1,15 @@
+{
+  "id": "moldy-agent-tools",
+  "kind": "tools",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "apiUrl": {
+        "type": "string",
+        "description": "Moldy orchestrator API URL",
+        "default": "http://orchestrator:8080"
+      }
+    }
+  }
+}

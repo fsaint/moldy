@@ -2,7 +2,7 @@
 
 import pytest
 
-from moldy.db.models import Agent, AgentStatus, AuditLog, Message, SecurityRule, ToolCall
+from moldy.db.models import Agent, AgentStatus, AuditLog, Channel, Message, SecurityRule, ToolCall
 
 
 def test_agent_model():
@@ -12,12 +12,16 @@ def test_agent_model():
         role="Test role",
         status=AgentStatus.CREATED.value,
         tools=["browser"],
+        auto_start=True,
+        config={"channels": ["general", "engineering"]},
     )
 
     assert agent.name == "test-agent"
     assert agent.role == "Test role"
     assert agent.status == "created"
     assert agent.tools == ["browser"]
+    assert agent.auto_start is True
+    assert agent.config["channels"] == ["general", "engineering"]
 
 
 def test_agent_to_dict():
@@ -29,6 +33,8 @@ def test_agent_to_dict():
         status=AgentStatus.ACTIVE.value,
         tools=["browser", "file"],
         model="claude-sonnet-4-20250514",
+        auto_start=True,
+        config={"channels": ["general", "dev"]},
     )
 
     data = agent.to_dict()
@@ -38,6 +44,23 @@ def test_agent_to_dict():
     assert data["status"] == "active"
     assert data["tools"] == ["browser", "file"]
     assert data["model"] == "claude-sonnet-4-20250514"
+    assert data["auto_start"] is True
+    assert data["channels"] == ["general", "dev"]
+
+
+def test_agent_to_dict_default_channels():
+    """Test Agent to_dict with default channels."""
+    agent = Agent(
+        id="test-id",
+        name="test-agent",
+        role="Test role",
+        status=AgentStatus.ACTIVE.value,
+        tools=[],
+        config={},  # No channels specified
+    )
+
+    data = agent.to_dict()
+    assert data["channels"] == ["general"]  # Should default to general
 
 
 def test_message_model():
@@ -46,13 +69,13 @@ def test_message_model():
         agent_id="agent-id",
         role="user",
         content="Hello, agent!",
-        metadata={"source": "cli"},
+        message_metadata={"source": "cli"},
     )
 
     assert message.agent_id == "agent-id"
     assert message.role == "user"
     assert message.content == "Hello, agent!"
-    assert message.metadata == {"source": "cli"}
+    assert message.message_metadata == {"source": "cli"}
 
 
 def test_tool_call_model():
@@ -120,3 +143,32 @@ def test_security_rule_to_dict():
     assert data["type"] == "pattern"
     assert data["action"] == "block"
     assert data["enabled"] is True
+
+
+def test_channel_model():
+    """Test Channel model creation."""
+    channel = Channel(
+        name="engineering",
+        description="Engineering team channel",
+        is_default=False,
+    )
+
+    assert channel.name == "engineering"
+    assert channel.description == "Engineering team channel"
+    assert channel.is_default is False
+
+
+def test_channel_to_dict():
+    """Test Channel to_dict conversion."""
+    channel = Channel(
+        id="channel-id",
+        name="general",
+        description="Default channel for all agents",
+        is_default=True,
+    )
+
+    data = channel.to_dict()
+    assert data["id"] == "channel-id"
+    assert data["name"] == "general"
+    assert data["description"] == "Default channel for all agents"
+    assert data["is_default"] is True

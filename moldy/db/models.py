@@ -54,6 +54,7 @@ class Agent(Base):
     model: Mapped[str | None] = mapped_column(String(255), nullable=True)
     container_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    auto_start: Mapped[bool] = mapped_column(nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
@@ -88,6 +89,8 @@ class Agent(Base):
             "model": self.model,
             "container_id": self.container_id,
             "config": self.config,
+            "auto_start": self.auto_start,
+            "channels": self.config.get("channels", ["general"]),
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
             "last_active_at": self.last_active_at.isoformat() if self.last_active_at else None,
@@ -106,7 +109,7 @@ class Message(Base):
     )
     role: Mapped[str] = mapped_column(String(50), nullable=False)  # user, assistant, system
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    metadata: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    message_metadata: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
@@ -237,4 +240,31 @@ class SecurityRule(Base):
             "action": self.action,
             "enabled": self.enabled,
             "priority": self.priority,
+        }
+
+
+class Channel(Base):
+    """Channel model - groups agents into logical channels like Slack channels."""
+
+    __tablename__ = "channels"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_default: Mapped[bool] = mapped_column(nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+    def __repr__(self) -> str:
+        return f"<Channel(id={self.id}, name={self.name}, is_default={self.is_default})>"
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert to dictionary."""
+        return {
+            "id": self.id,
+            "name": self.name,
+            "description": self.description,
+            "is_default": self.is_default,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }

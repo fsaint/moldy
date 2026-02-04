@@ -85,36 +85,58 @@ class MessageQueue:
         self,
         agent_id: str,
         message_id: str,
-        timeout: float = 30.0,
+        timeout: float = 120.0,  # OpenClaw can take a while
     ) -> dict[str, Any]:
         """Wait for a response from the agent."""
+        import time
         r = await self.get_redis()
         response_stream = self._get_response_stream(agent_id)
 
+        # Track the last ID we've seen to only get new messages
+        last_id = "$"  # "$" means only new messages from now on
+
         # Poll for response
-        start_time = 0
-        while start_time < timeout * 10:  # Check every 100ms
+        start_time = time.time()
+        while (time.time() - start_time) < timeout:
             messages = await r.xread(
-                {response_stream: "0"},
+                {response_stream: last_id},
                 count=10,
-                block=100,
+                block=1000,  # Block for 1 second
             )
 
             for stream, stream_messages in messages:
                 for msg_id, data in stream_messages:
+                    last_id = msg_id  # Update last seen ID
+
                     if data.get("request_id") == message_id:
-                        # Found our response
+                        # Found our response - delete from stream
                         await r.xdel(response_stream, msg_id)
+
+                        content = data.get("content", "")
+                        tool_calls = json.loads(data.get("tool_calls", "[]"))
+                        metadata = json.loads(data.get("metadata", "{}"))
+
+                        # Save assistant response to database
+                        async with get_db_context() as session:
+                            db_message = Message(
+                                agent_id=agent_id,
+                                role="assistant",
+                                content=content,
+                                message_metadata={
+                                    "request_id": message_id,
+                                    "tool_calls": tool_calls,
+                                    **metadata,
+                                },
+                            )
+                            session.add(db_message)
+
                         return {
-                            "content": data.get("content", ""),
-                            "tool_calls": json.loads(data.get("tool_calls", "[]")),
-                            "metadata": json.loads(data.get("metadata", "{}")),
+                            "content": content,
+                            "tool_calls": tool_calls,
+                            "metadata": metadata,
                         }
 
-            start_time += 1
-
         # Timeout - return placeholder response
-        # In production, agent container would process and respond
         return {
             "content": "Agent is processing your request...",
             "tool_calls": [],

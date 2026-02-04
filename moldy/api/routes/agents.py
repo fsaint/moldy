@@ -21,6 +21,8 @@ class AgentCreate(BaseModel):
     tools: list[str] = Field(default_factory=list)
     model: str | None = None
     config: dict[str, Any] = Field(default_factory=dict)
+    auto_start: bool = False
+    channels: list[str] = Field(default_factory=lambda: ["general"])
 
 
 class AgentUpdate(BaseModel):
@@ -30,6 +32,8 @@ class AgentUpdate(BaseModel):
     tools: list[str] | None = None
     model: str | None = None
     config: dict[str, Any] | None = None
+    auto_start: bool | None = None
+    channels: list[str] | None = None
 
 
 class AgentResponse(BaseModel):
@@ -45,6 +49,8 @@ class AgentResponse(BaseModel):
     created_at: str | None
     updated_at: str | None
     error_message: str | None = None
+    auto_start: bool = False
+    channels: list[str] = Field(default_factory=lambda: ["general"])
 
 
 def get_registry() -> AgentRegistry:
@@ -66,6 +72,8 @@ async def create_agent(
             tools=agent_data.tools,
             model=agent_data.model,
             config=agent_data.config,
+            auto_start=agent_data.auto_start,
+            channels=agent_data.channels,
         )
         return agent.to_dict()
     except AgentAlreadyExistsError:
@@ -84,6 +92,26 @@ async def list_agents(
     """List all agents."""
     agents = await registry.list_agents(status=status)
     return [agent.to_dict() for agent in agents]
+
+
+@router.get("/status/all")
+async def get_all_agent_statuses(
+    current_user: Annotated[TokenData, Depends(get_current_user)],
+    registry: Annotated[AgentRegistry, Depends(get_registry)],
+) -> dict[str, Any]:
+    """Get status of all agents (for polling fallback)."""
+    agents = await registry.list_agents()
+    return {
+        "agents": [
+            {
+                "id": str(a.id),
+                "name": a.name,
+                "status": a.status,
+                "last_active_at": a.last_active_at.isoformat() if a.last_active_at else None,
+            }
+            for a in agents
+        ]
+    }
 
 
 @router.get("/{agent_id}", response_model=AgentResponse)
@@ -118,6 +146,8 @@ async def update_agent(
             tools=agent_data.tools,
             model=agent_data.model,
             config=agent_data.config,
+            auto_start=agent_data.auto_start,
+            channels=agent_data.channels,
         )
         return agent.to_dict()
     except AgentNotFoundError:

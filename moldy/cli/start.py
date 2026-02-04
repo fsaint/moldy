@@ -47,8 +47,9 @@ def start_system(detach: bool = False) -> None:
                 console.print(f"[red]Failed to start services:[/red]\n{result.stderr}")
                 raise typer.Exit(1)
         else:
-            # Run in foreground
-            console.print("[green]✓[/green] Starting services (press Ctrl+C to stop)\n")
+            # Run in foreground - print URL before starting
+            console.print("[green]✓[/green] Starting services (press Ctrl+C to stop)")
+            console.print("\n[bold]Web UI:[/bold] [link=http://localhost:8080/ui/chat]http://localhost:8080/ui/chat[/link]\n")
             try:
                 process = subprocess.Popen(cmd, stdout=sys.stdout, stderr=sys.stderr)
                 process.wait()
@@ -76,8 +77,7 @@ def start_system(detach: bool = False) -> None:
         console.print("[yellow]![/yellow] API not yet responding (may still be starting)")
 
     console.print("\n[bold green]Moldy system started![/bold green]")
-    console.print("\nAccess points:")
-    console.print("  - API: http://localhost:8080")
-    console.print("  - Web UI: http://localhost:8080/ui")
+    console.print("\n[bold]Web UI:[/bold] [link=http://localhost:8080/ui/chat]http://localhost:8080/ui/chat[/link]")
+    console.print("[dim]API Docs: http://localhost:8080/docs[/dim]")
     console.print("\nUse 'moldy status' to check component status")
     console.print("Use 'moldy stop' to stop the system")

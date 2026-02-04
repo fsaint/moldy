@@ -5,7 +5,7 @@ services:
     image: redis:7-alpine
     container_name: moldy-redis
     ports:
-      - "6379:6379"
+      - "6380:6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
@@ -38,9 +38,11 @@ services:
       - MOLDY_REDIS_URL=redis://redis:6379
       - MOLDY_SECRET_KEY=${MOLDY_SECRET_KEY:-development-secret-key-change-in-production}
       - MOLDY_LOG_LEVEL=INFO
+      - MOLDY_ANTHROPIC_API_KEY=${MOLDY_ANTHROPIC_API_KEY:-${ANTHROPIC_API_KEY:-}}
     volumes:
       - ./data:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
+    user: root  # Required for Docker socket access
     depends_on:
       redis:
         condition: service_healthy
@@ -65,6 +67,8 @@ services:
     volumes:
       - ./data:/app/data
       - ./audit_logs:/app/audit_logs
+      - /var/run/docker.sock:/var/run/docker.sock
+    user: root  # Required for Docker socket access
     depends_on:
       - redis
       - orchestrator

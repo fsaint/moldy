@@ -41,6 +41,11 @@ MOLDY_LOG_LEVEL=INFO
 # MOLDY_DOCKER_NETWORK=moldy-network
 # MOLDY_CONTAINER_MEMORY_LIMIT=512m
 # MOLDY_CONTAINER_CPU_LIMIT=0.5
+
+# Telegram Notifications (run 'moldy config telegram' for setup instructions)
+# MOLDY_TELEGRAM_BOT_TOKEN=your-bot-token
+# MOLDY_TELEGRAM_CHAT_ID=your-chat-id
+# MOLDY_TELEGRAM_NOTIFICATIONS_ENABLED=true
 """
         ENV_FILE.write_text(env_content)
         console.print(f"[green]Created .env file at {ENV_FILE}[/green]")
@@ -87,6 +92,7 @@ def show_config() -> None:
     table.add_row("Anthropic Key", "***" if settings.anthropic_api_key else "Not set")
     table.add_row("OpenAI Key", "***" if settings.openai_api_key else "Not set")
     table.add_row("Security Agent", "Enabled" if settings.security_agent_enabled else "Disabled")
+    table.add_row("Telegram", "Configured" if settings.telegram_configured else "Not configured")
 
     console.print(table)
 
@@ -140,3 +146,117 @@ def _mask_url(url: str) -> str:
         import re
         return re.sub(r"://([^:]+):([^@]+)@", r"://\1:***@", url)
     return url
+
+
+@app.command("telegram")
+def setup_telegram(
+    bot_token: str = typer.Option(None, "--token", "-t", help="Telegram bot token"),
+    chat_id: str = typer.Option(None, "--chat-id", "-c", help="Telegram chat ID"),
+    test: bool = typer.Option(False, "--test", help="Send a test notification"),
+) -> None:
+    """Setup Telegram notifications.
+
+    To configure Telegram notifications:
+
+    1. Create a bot via @BotFather on Telegram:
+       - Open Telegram and search for @BotFather
+       - Send /newbot and follow the prompts
+       - Copy the bot token (looks like: 123456789:ABCdefGHIjklMNOpqrsTUVwxyz)
+
+    2. Get your chat ID:
+       - Start a chat with your new bot
+       - Send any message to it
+       - Visit: https://api.telegram.org/bot<YOUR_TOKEN>/getUpdates
+       - Find "chat":{"id": YOUR_CHAT_ID} in the response
+
+    3. Run this command with your credentials:
+       moldy config telegram --token YOUR_BOT_TOKEN --chat-id YOUR_CHAT_ID
+
+    4. Test the configuration:
+       moldy config telegram --test
+    """
+    from moldy.core.config import settings
+
+    if test:
+        # Test current configuration
+        if not settings.telegram_configured:
+            console.print("[red]Telegram is not configured.[/red]")
+            console.print("Run 'moldy config telegram' for setup instructions.")
+            raise typer.Exit(1)
+
+        console.print("Sending test notification...")
+        import asyncio
+        from moldy.services.notification_service import get_notification_service
+
+        async def send_test():
+            notifier = get_notification_service()
+            return await notifier.send_custom(
+                "Test Notification",
+                "Moldy Telegram notifications are working!",
+                "✅"
+            )
+
+        success = asyncio.run(send_test())
+        if success:
+            console.print("[green]Test notification sent successfully![/green]")
+        else:
+            console.print("[red]Failed to send test notification.[/red]")
+            console.print("Check your bot token and chat ID.")
+            raise typer.Exit(1)
+        return
+
+    if bot_token and chat_id:
+        # Update .env file
+        _update_env_var("MOLDY_TELEGRAM_BOT_TOKEN", bot_token)
+        _update_env_var("MOLDY_TELEGRAM_CHAT_ID", chat_id)
+        _update_env_var("MOLDY_TELEGRAM_NOTIFICATIONS_ENABLED", "true")
+
+        console.print("[green]Telegram configuration saved to .env[/green]")
+        console.print("\nRestart Moldy for changes to take effect, then run:")
+        console.print("  moldy config telegram --test")
+    else:
+        # Show setup instructions
+        console.print("[bold]Telegram Notification Setup[/bold]\n")
+        console.print("1. [cyan]Create a Telegram bot:[/cyan]")
+        console.print("   - Open Telegram and search for @BotFather")
+        console.print("   - Send /newbot and follow the prompts")
+        console.print("   - Copy the bot token\n")
+
+        console.print("2. [cyan]Get your chat ID:[/cyan]")
+        console.print("   - Start a chat with your new bot (send any message)")
+        console.print("   - Open: https://api.telegram.org/bot<TOKEN>/getUpdates")
+        console.print("   - Find your chat ID in the response\n")
+
+        console.print("3. [cyan]Configure Moldy:[/cyan]")
+        console.print("   moldy config telegram --token YOUR_TOKEN --chat-id YOUR_CHAT_ID\n")
+
+        console.print("4. [cyan]Test the configuration:[/cyan]")
+        console.print("   moldy config telegram --test\n")
+
+        # Show current status
+        if settings.telegram_configured:
+            console.print("[green]Status: Configured[/green]")
+        else:
+            console.print("[yellow]Status: Not configured[/yellow]")
+
+
+def _update_env_var(key: str, value: str) -> None:
+    """Update or add an environment variable in .env file."""
+    if not ENV_FILE.exists():
+        ENV_FILE.write_text(f"{key}={value}\n")
+        return
+
+    lines = ENV_FILE.read_text().splitlines()
+    found = False
+
+    for i, line in enumerate(lines):
+        # Match both commented and uncommented versions
+        if line.startswith(f"{key}=") or line.startswith(f"# {key}="):
+            lines[i] = f"{key}={value}"
+            found = True
+            break
+
+    if not found:
+        lines.append(f"{key}={value}")
+
+    ENV_FILE.write_text("\n".join(lines) + "\n")

@@ -1,5 +1,8 @@
 # Moldy 🦠
 
+> **Warning**
+> This project is under active development and is not ready for production use. APIs, features, and documentation may change without notice.
+
 **Agent Orchestrator** - Provision, launch, and manage autonomous AI agents in isolated Docker containers with mandatory security monitoring.
 
 Moldy uses [OpenClaw](https://github.com/openclaw/openclaw) as the agent runtime, providing a powerful, extensible AI assistant framework inside each container.
@@ -29,6 +32,10 @@ Moldy uses [OpenClaw](https://github.com/openclaw/openclaw) as the agent runtime
 # Clone the repository
 git clone https://github.com/yourusername/moldy.git
 cd moldy
+
+# Create and activate virtual environment
+python3 -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
 
 # Install dependencies
 pip install -e ".[dev]"
