@@ -10,9 +10,10 @@ This guide will walk you through setting up Moldy and creating your first AI age
 4. [Starting Moldy](#starting-moldy)
 5. [Creating Your First Agent](#creating-your-first-agent)
 6. [Chatting with Your Agent](#chatting-with-your-agent)
-7. [Adding Services (Gmail, Slack, etc.)](#adding-services)
-8. [Monitoring & Security](#monitoring--security)
-9. [Troubleshooting](#troubleshooting)
+7. [Updating Agents](#updating-agents)
+8. [Adding Services (Gmail, Slack, etc.)](#adding-services)
+9. [Monitoring & Security](#monitoring--security)
+10. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -188,6 +189,26 @@ Agent created successfully!
   Status: created
 ```
 
+You can also provision services inline when creating an agent using the `--service` flag. The format is `service_id:key=value[,key=value]`:
+
+```bash
+moldy agent create support-bot \
+  --role "Customer support agent" \
+  --tools browser \
+  --service zendesk:api_key=sk-xxx \
+  --service slack:token=xoxb-xxx
+```
+
+Output:
+```
+Agent created successfully!
+  ID: e5f6g7h8-...
+  Name: support-bot
+  Status: created
+  Service: zendesk - connected
+  Service: Slack - connected
+```
+
 ### Step 2: Start the Agent
 
 ```bash
@@ -261,9 +282,50 @@ The dashboard shows:
 
 ---
 
+## Updating Agents
+
+Use `moldy agent update` to change an agent's configuration after creation.
+
+### Update Role or Tools
+
+```bash
+moldy agent update my-assistant \
+  --role "A helpful assistant that browses the web and manages files" \
+  --tools browser,file_read
+```
+
+### Add Services to an Existing Agent
+
+Use `--service` to provision new services (or update credentials for existing ones):
+
+```bash
+moldy agent update my-assistant \
+  --service telegram:bot_token=123456789:ABCdefGHI
+```
+
+You can combine configuration changes and service provisioning in a single command:
+
+```bash
+moldy agent update my-assistant \
+  --role "Updated role" \
+  --tools browser,agent_management \
+  --service zendesk:api_key=sk-new \
+  --service slack:token=xoxb-xxx
+```
+
+Services are additive — existing services that aren't specified are left unchanged.
+
+---
+
 ## Adding Services
 
 Give your agent access to external services like Gmail, Slack, or GitHub.
+
+You can provision services in two ways:
+- **Inline** with `--service` during `moldy agent create` or `moldy agent update` (see above)
+- **Standalone** with `moldy service add` (shown below)
+
+Both approaches support any service ID — built-in services (Gmail, Slack, GitHub, etc.) and custom ones (Zendesk, Jira, etc.) alike. Unknown service IDs default to API key type.
 
 ### List Available Services
 
@@ -491,12 +553,13 @@ moldy chat researcher
 ### Example: Email Assistant
 
 ```bash
-# Create an email agent
+# Create an email agent with Telegram integration in one step
 moldy agent create email-bot \
   --role "Email assistant that helps manage and respond to emails" \
-  --tools browser
+  --tools browser \
+  --service telegram:bot_token=123456789:ABCdefGHI
 
-# Add Gmail access
+# Or add Gmail access separately (OAuth requires a credentials file)
 moldy service add email-bot gmail --credentials gmail_tokens.json
 
 moldy agent start email-bot

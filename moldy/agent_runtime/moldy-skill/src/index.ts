@@ -6,13 +6,14 @@
  */
 
 import Redis from 'ioredis';
-import { spawn } from 'child_process';
+import { spawn, ChildProcess } from 'child_process';
 
 // Configuration from environment
 const AGENT_ID = process.env.AGENT_ID || 'unknown';
 const AGENT_NAME = process.env.AGENT_NAME || 'unknown';
 const AGENT_ROLE = process.env.AGENT_ROLE || 'You are a helpful assistant.';
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
+const GATEWAY_PORT = process.env.GATEWAY_PORT || '18789';
 
 // Redis stream names
 const MESSAGE_STREAM = `moldy:agent:${AGENT_ID}:messages`;
@@ -30,6 +31,7 @@ interface RedisMessage {
 class MoldyBridgeSkill {
   private redis: Redis;
   private running = true;
+  private gatewayProcess: ChildProcess | null = null;
 
   constructor() {
     this.redis = new Redis(REDIS_URL);
@@ -41,6 +43,9 @@ class MoldyBridgeSkill {
     console.log(`Agent Name: ${AGENT_NAME}`);
     console.log(`Redis URL: ${REDIS_URL}`);
 
+    // Start OpenClaw Gateway (needed for browser tool and other gateway-dependent tools)
+    await this.startGateway();
+
     // Initialize Redis consumer group
     await this.initConsumerGroup();
 
@@ -49,6 +54,40 @@ class MoldyBridgeSkill {
 
     // Start message loop
     await this.messageLoop();
+  }
+
+  private async startGateway(): Promise<void> {
+    console.log(`[Skill] Starting OpenClaw Gateway on port ${GATEWAY_PORT}...`);
+
+    this.gatewayProcess = spawn('openclaw', [
+      'gateway', 'run',
+      '--port', GATEWAY_PORT,
+      '--allow-unconfigured',
+      '--verbose',
+    ], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: process.env,
+    });
+
+    this.gatewayProcess.stdout?.on('data', (data) => {
+      console.log(`[Gateway] ${data.toString().trim()}`);
+    });
+
+    this.gatewayProcess.stderr?.on('data', (data) => {
+      console.error(`[Gateway] ${data.toString().trim()}`);
+    });
+
+    this.gatewayProcess.on('close', (code) => {
+      console.log(`[Gateway] Process exited with code ${code}`);
+      if (this.running && code !== 0) {
+        console.log('[Skill] Gateway crashed, restarting in 5s...');
+        setTimeout(() => this.startGateway(), 5000);
+      }
+    });
+
+    // Wait for gateway to be ready
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    console.log('[Skill] OpenClaw Gateway started');
   }
 
   private async initConsumerGroup(): Promise<void> {
@@ -231,6 +270,12 @@ class MoldyBridgeSkill {
     console.log('[Skill] Shutting down...');
     this.running = false;
     await this.publishStatus('stopping');
+
+    if (this.gatewayProcess) {
+      this.gatewayProcess.kill('SIGTERM');
+      this.gatewayProcess = null;
+    }
+
     await this.redis.quit();
     console.log('[Skill] Shutdown complete');
   }

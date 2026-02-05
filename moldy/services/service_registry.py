@@ -305,8 +305,9 @@ class ServiceRegistry:
             The created service connection
         """
         service_def = SERVICE_DEFINITIONS.get(service_id)
-        if not service_def:
-            raise ValueError(f"Unknown service: {service_id}")
+        # Allow unknown service IDs by defaulting to api_key type
+        service_type = service_def["type"] if service_def else ServiceType.API_KEY
+        service_name = service_def["name"] if service_def else service_id
 
         # Encrypt credentials
         encrypted_creds = self._encrypt(json.dumps(credentials))
@@ -334,7 +335,7 @@ class ServiceRegistry:
                 connection = AgentService(
                     agent_id=agent_id,
                     service_id=service_id,
-                    service_type=service_def["type"],
+                    service_type=service_type,
                     credentials=encrypted_creds,
                     status=ServiceStatus.CONNECTED.value,
                     config={},
@@ -348,7 +349,7 @@ class ServiceRegistry:
                 "id": connection.id,
                 "agent_id": agent_id,
                 "service_id": service_id,
-                "service_name": service_def["name"],
+                "service_name": service_name,
                 "status": connection.status,
                 "created_at": connection.created_at.isoformat(),
             }

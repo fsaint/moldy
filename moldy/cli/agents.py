@@ -17,6 +17,27 @@ def get_api_client():
     return APIClient()
 
 
+def parse_service(value: str) -> tuple[str, dict[str, str]]:
+    """Parse a --service value like 'zendesk:api_key=sk-xxx,org=acme'.
+
+    Returns (service_id, credentials_dict).
+    """
+    if ":" not in value:
+        raise typer.BadParameter(
+            f"Invalid service format '{value}'. Expected service_id:key=value[,key=value]"
+        )
+    service_id, creds_str = value.split(":", 1)
+    credentials: dict[str, str] = {}
+    for pair in creds_str.split(","):
+        if "=" not in pair:
+            raise typer.BadParameter(
+                f"Invalid credential '{pair}'. Expected key=value"
+            )
+        k, v = pair.split("=", 1)
+        credentials[k.strip()] = v.strip()
+    return service_id.strip(), credentials
+
+
 @app.command("create")
 def create_agent(
     name: str = typer.Argument(..., help="Agent name"),
@@ -25,6 +46,9 @@ def create_agent(
         None, "--tools", "-t", help="Comma-separated list of allowed tools"
     ),
     model: Optional[str] = typer.Option(None, "--model", "-m", help="LLM model to use"),
+    service: Optional[list[str]] = typer.Option(
+        None, "--service", help="Service to provision (format: service_id:key=value[,key=value])"
+    ),
 ) -> None:
     """Create a new agent."""
     client = get_api_client()
@@ -43,8 +67,60 @@ def create_agent(
             console.print(f"  ID: {result['id']}")
             console.print(f"  Name: {result['name']}")
             console.print(f"  Status: {result['status']}")
+
+            # Provision services
+            if service:
+                for svc_str in service:
+                    service_id, credentials = parse_service(svc_str)
+                    svc_result = client.provision_service(result["id"], service_id, credentials)
+                    console.print(
+                        f"  Service: {svc_result.get('service_name', service_id)} - {svc_result.get('status', 'provisioned')}"
+                    )
         except Exception as e:
             console.print(f"[red]Error creating agent: {e}[/red]")
+            raise typer.Exit(1)
+
+
+@app.command("update")
+def update_agent(
+    name: str = typer.Argument(..., help="Agent ID or name"),
+    role: Optional[str] = typer.Option(None, "--role", "-r", help="Updated role description"),
+    tools: Optional[str] = typer.Option(
+        None, "--tools", "-t", help="Comma-separated list of allowed tools"
+    ),
+    model: Optional[str] = typer.Option(None, "--model", "-m", help="LLM model to use"),
+    service: Optional[list[str]] = typer.Option(
+        None, "--service", help="Service to provision (format: service_id:key=value[,key=value])"
+    ),
+) -> None:
+    """Update an existing agent's configuration."""
+    client = get_api_client()
+
+    tools_list = [t.strip() for t in tools.split(",")] if tools else None
+
+    with console.status(f"Updating agent '{name}'..."):
+        try:
+            result = client.update_agent(
+                agent_id=name,
+                role=role,
+                tools=tools_list,
+                model=model,
+            )
+            console.print(f"[green]Agent '{name}' updated successfully.[/green]")
+            if role:
+                console.print(f"  Role: {result.get('role', role)}")
+
+            # Provision services
+            if service:
+                agent_id = result.get("id", name)
+                for svc_str in service:
+                    service_id, credentials = parse_service(svc_str)
+                    svc_result = client.provision_service(agent_id, service_id, credentials)
+                    console.print(
+                        f"  Service: {svc_result.get('service_name', service_id)} - {svc_result.get('status', 'provisioned')}"
+                    )
+        except Exception as e:
+            console.print(f"[red]Error updating agent: {e}[/red]")
             raise typer.Exit(1)
 
 

@@ -61,6 +61,17 @@ Use this tool to build and manage your team of AI agents."""
                     "items": {"type": "string"},
                     "description": "Channels the agent belongs to (default: ['general'])",
                 },
+                "services": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "service_id": {"type": "string"},
+                            "credentials": {"type": "object"},
+                        },
+                    },
+                    "description": "Services to provision with credentials",
+                },
             },
             "required": ["action"],
         }
@@ -128,7 +139,10 @@ Use this tool to build and manage your team of AI agents."""
             channels=params.get("channels", ["general"]),
         )
 
-        return {
+        # Provision services if provided
+        provisioned = await self._provision_services(agent.id, params.get("services"))
+
+        result = {
             "success": True,
             "message": f"Agent '{name}' created successfully",
             "agent": {
@@ -138,6 +152,9 @@ Use this tool to build and manage your team of AI agents."""
                 "role": agent.role,
             },
         }
+        if provisioned:
+            result["services"] = provisioned
+        return result
 
     async def _update_agent(self, registry, name: str, params: dict) -> dict[str, Any]:
         """Update an existing agent."""
@@ -158,7 +175,10 @@ Use this tool to build and manage your team of AI agents."""
 
         agent = await registry.update_agent(name, **update_kwargs)
 
-        return {
+        # Provision services if provided
+        provisioned = await self._provision_services(agent.id, params.get("services"))
+
+        result = {
             "success": True,
             "message": f"Agent '{name}' updated successfully",
             "agent": {
@@ -167,6 +187,36 @@ Use this tool to build and manage your team of AI agents."""
                 "role": agent.role,
             },
         }
+        if provisioned:
+            result["services"] = provisioned
+        return result
+
+    async def _provision_services(
+        self, agent_id: str, services: list[dict] | None
+    ) -> list[dict[str, Any]]:
+        """Provision services for an agent.
+
+        Args:
+            agent_id: The agent's ID
+            services: List of {"service_id": str, "credentials": dict}
+
+        Returns:
+            List of provisioned service results
+        """
+        if not services:
+            return []
+
+        from moldy.services.service_registry import ServiceRegistry
+
+        registry = ServiceRegistry()
+        provisioned = []
+        for svc in services:
+            service_id = svc.get("service_id")
+            credentials = svc.get("credentials", {})
+            if service_id:
+                result = await registry.provision_service(agent_id, service_id, credentials)
+                provisioned.append(result)
+        return provisioned
 
     async def _start_agent(self, registry, name: str) -> dict[str, Any]:
         """Start an agent."""

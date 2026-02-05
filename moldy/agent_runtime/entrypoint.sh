@@ -116,9 +116,19 @@ fi
 # Create OpenClaw config directory
 mkdir -p "${OPENCLAW_HOME:-/home/node/.openclaw}"
 
-# Create config with Moldy agent tools plugin enabled
+# Generate a gateway token from agent ID
+GATEWAY_TOKEN="${AGENT_ID:-moldy-local-token}"
+
+# Create config with gateway mode and Moldy agent tools plugin enabled
 cat > "${OPENCLAW_HOME:-/home/node/.openclaw}/openclaw.json" << EOF
 {
+  "gateway": {
+    "mode": "local",
+    "port": ${GATEWAY_PORT:-18789},
+    "auth": {
+      "token": "${GATEWAY_TOKEN}"
+    }
+  },
   "plugins": {
     "entries": {
       "moldy-agent-tools": {

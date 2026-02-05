@@ -72,6 +72,23 @@ class APIClient:
         """Get agent details."""
         return self._request("GET", f"/agents/{agent_id}")
 
+    def update_agent(
+        self,
+        agent_id: str,
+        role: str | None = None,
+        tools: list[str] | None = None,
+        model: str | None = None,
+    ) -> dict[str, Any]:
+        """Update an existing agent."""
+        data: dict[str, Any] = {}
+        if role is not None:
+            data["role"] = role
+        if tools is not None:
+            data["tools"] = tools
+        if model is not None:
+            data["model"] = model
+        return self._request("PATCH", f"/agents/{agent_id}", json=data)
+
     def delete_agent(self, agent_id: str) -> None:
         """Delete an agent."""
         self._request("DELETE", f"/agents/{agent_id}")
@@ -91,6 +108,19 @@ class APIClient:
     def kill_agent(self, agent_id: str) -> dict[str, Any]:
         """Emergency kill an agent."""
         return self._request("POST", f"/agents/{agent_id}/kill")
+
+    def provision_service(
+        self,
+        agent_id: str,
+        service_id: str,
+        credentials: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Provision a service for an agent."""
+        return self._request(
+            "POST",
+            f"/agents/{agent_id}/services",
+            json={"service_id": service_id, "credentials": credentials},
+        )
 
     # Message endpoints
     def send_message(self, agent_id: str, text: str) -> dict[str, Any]:
