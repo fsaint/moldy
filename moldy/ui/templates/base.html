@@ -1,9 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ title }} - Moldy</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -11,168 +14,172 @@
             theme: {
                 extend: {
                     colors: {
-                        primary: '#6366f1',
-                        secondary: '#8b5cf6',
-                    }
+                        surface: { 50: '#f0fdf4', 900: '#0a0a0c', 800: '#111114', 700: '#1a1a1f', 600: '#242429', 500: '#2e2e35' },
+                        accent: { DEFAULT: '#00e5a0', dim: '#00c98b', bright: '#33ffbd', muted: 'rgba(0,229,160,0.12)' },
+                        glow: { DEFAULT: '#00e5a0', cyan: '#00d4ff', amber: '#ffb300', rose: '#ff4d6a' },
+                    },
+                    fontFamily: {
+                        mono: ['JetBrains Mono', 'monospace'],
+                        sans: ['Outfit', 'system-ui', 'sans-serif'],
+                    },
                 }
             }
         }
     </script>
     <style>
-        .chat-message {
-            animation: fadeIn 0.3s ease-in-out;
+        /* === BASE === */
+        * { scrollbar-width: thin; scrollbar-color: #2e2e35 transparent; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #2e2e35; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3a3a42; }
+        body { font-family: 'Outfit', system-ui, sans-serif; background: #0a0a0c; }
+
+        /* === GRAIN OVERLAY === */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            pointer-events: none;
+            opacity: 0.025;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
         }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
+
+        /* === GLOW EFFECTS === */
+        .glow-line {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(0,229,160,0.3), transparent);
+        }
+        .glow-dot {
+            box-shadow: 0 0 6px 1px currentColor;
+        }
+        .surface-glow {
+            box-shadow: 0 0 80px -20px rgba(0,229,160,0.06);
+        }
+
+        /* === ANIMATIONS === */
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(8px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        .status-active { color: #22c55e; }
-        .status-stopped { color: #eab308; }
-        .status-error { color: #ef4444; }
-        .status-created { color: #3b82f6; }
-
-        /* Status dot indicators */
-        .status-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            display: inline-block;
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 1; box-shadow: 0 0 4px currentColor; }
+            50% { opacity: 0.5; box-shadow: 0 0 8px currentColor; }
+        }
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .animate-fade-in { animation: fadeSlideIn 0.35s ease-out both; }
+        .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+        .animate-shimmer {
+            background: linear-gradient(90deg, transparent 0%, rgba(0,229,160,0.06) 50%, transparent 100%);
+            background-size: 200% 100%;
+            animation: shimmer 2s infinite;
         }
 
-        /* Typing animation */
-        .typing-animation::after {
-            content: '';
-            animation: typing 1.5s infinite;
-        }
-        @keyframes typing {
-            0%, 20% { content: '.'; }
-            40% { content: '..'; }
-            60%, 100% { content: '...'; }
+        /* === CHAT MESSAGES === */
+        .chat-message { animation: fadeSlideIn 0.3s ease-out both; }
 
-        /* Markdown prose styles for chat */
-        .prose-invert {
-            color: #e5e7eb;
+        /* === TYPING INDICATOR === */
+        .typing-dot {
+            width: 5px; height: 5px; border-radius: 50%;
+            background: #00e5a0;
+            animation: typingBounce 1.4s infinite ease-in-out both;
         }
-        .prose-invert strong {
-            color: #fff;
-            font-weight: 600;
-        }
-        .prose-invert em {
-            color: #d1d5db;
-        }
-        .prose-invert code {
-            color: #fbbf24;
-            background-color: rgba(0,0,0,0.3);
-            padding: 0.125rem 0.375rem;
-            border-radius: 0.25rem;
-            font-size: 0.875em;
-        }
-        .prose-invert pre {
-            background-color: rgba(0,0,0,0.4);
-            border-radius: 0.5rem;
-            padding: 0.75rem 1rem;
-            overflow-x: auto;
-            margin: 0.5rem 0;
-        }
-        .prose-invert pre code {
-            background: none;
-            padding: 0;
-            color: #e5e7eb;
-        }
-        .prose-invert ul, .prose-invert ol {
-            margin: 0.5rem 0;
-            padding-left: 1.5rem;
-        }
-        .prose-invert ul {
-            list-style-type: disc;
-        }
-        .prose-invert ol {
-            list-style-type: decimal;
-        }
-        .prose-invert li {
-            margin: 0.25rem 0;
-        }
-        .prose-invert p {
-            margin: 0.5rem 0;
-        }
-        .prose-invert p:first-child {
-            margin-top: 0;
-        }
-        .prose-invert p:last-child {
-            margin-bottom: 0;
-        }
-        .prose-invert a {
-            color: #60a5fa;
-            text-decoration: underline;
-        }
-        .prose-invert a:hover {
-            color: #93c5fd;
-        }
-        .prose-invert blockquote {
-            border-left: 3px solid #6366f1;
-            padding-left: 1rem;
-            margin: 0.5rem 0;
-            color: #9ca3af;
-        }
-        .prose-invert h1, .prose-invert h2, .prose-invert h3 {
-            color: #fff;
-            font-weight: 600;
-            margin: 0.75rem 0 0.5rem 0;
-        }
-        .prose-invert h1 { font-size: 1.25rem; }
-        .prose-invert h2 { font-size: 1.125rem; }
-        .prose-invert h3 { font-size: 1rem; }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
         }
 
-        /* Unread badge */
+        /* === STATUS INDICATORS === */
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+        /* === UNREAD BADGE === */
         .unread-badge {
-            min-width: 20px;
-            height: 20px;
-            padding: 0 6px;
-            border-radius: 10px;
-            background-color: #ef4444;
-            font-size: 12px;
-            font-weight: 600;
+            min-width: 18px; height: 18px; padding: 0 5px;
+            border-radius: 9px; background: #ff4d6a;
+            font-size: 11px; font-weight: 600;
+            display: flex; align-items: center; justify-content: center;
         }
 
-        /* Pulse animation for starting status */
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
+        /* === MARKDOWN PROSE === */
+        .prose-terminal { color: #c9ccd1; font-size: 0.9rem; line-height: 1.65; }
+        .prose-terminal strong { color: #fff; font-weight: 600; }
+        .prose-terminal em { color: #a1a5ac; }
+        .prose-terminal code {
+            color: #00e5a0; background: rgba(0,229,160,0.08);
+            padding: 0.1rem 0.4rem; border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace; font-size: 0.82em;
+            border: 1px solid rgba(0,229,160,0.12);
         }
-        .animate-pulse {
-            animation: pulse 1.5s ease-in-out infinite;
+        .prose-terminal pre {
+            background: #0a0a0c; border: 1px solid #1a1a1f;
+            border-radius: 8px; padding: 1rem; overflow-x: auto; margin: 0.75rem 0;
+            position: relative;
         }
+        .prose-terminal pre code {
+            background: none; padding: 0; color: #c9ccd1; border: none;
+        }
+        .prose-terminal ul, .prose-terminal ol { margin: 0.5rem 0; padding-left: 1.5rem; }
+        .prose-terminal ul { list-style-type: disc; }
+        .prose-terminal ol { list-style-type: decimal; }
+        .prose-terminal li { margin: 0.25rem 0; }
+        .prose-terminal p { margin: 0.5rem 0; }
+        .prose-terminal p:first-child { margin-top: 0; }
+        .prose-terminal p:last-child { margin-bottom: 0; }
+        .prose-terminal a { color: #00d4ff; text-decoration: none; border-bottom: 1px solid rgba(0,212,255,0.3); }
+        .prose-terminal a:hover { color: #33e0ff; border-bottom-color: rgba(0,212,255,0.6); }
+        .prose-terminal blockquote {
+            border-left: 2px solid #00e5a0; padding-left: 1rem;
+            margin: 0.75rem 0; color: #777b82;
+        }
+        .prose-terminal h1, .prose-terminal h2, .prose-terminal h3 {
+            color: #fff; font-weight: 600; margin: 1rem 0 0.5rem;
+            font-family: 'Outfit', system-ui, sans-serif;
+        }
+        .prose-terminal h1 { font-size: 1.2rem; }
+        .prose-terminal h2 { font-size: 1.1rem; }
+        .prose-terminal h3 { font-size: 1rem; }
+
+        /* === FOCUS STYLES === */
+        input:focus, textarea:focus { outline: none; }
     </style>
 </head>
-<body class="bg-gray-900 text-gray-100 min-h-screen">
+<body class="text-gray-200 min-h-screen flex flex-col">
     <!-- Navigation -->
-    <nav class="bg-gray-800 border-b border-gray-700">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                <div class="flex items-center">
-                    <a href="/ui/chat" class="flex items-center space-x-3">
-                        <span class="text-2xl">🦠</span>
-                        <span class="text-xl font-bold text-white">Moldy</span>
+    <nav class="border-b border-surface-600/60 bg-surface-800/80 backdrop-blur-xl sticky top-0 z-50">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6">
+            <div class="flex items-center justify-between h-14">
+                <div class="flex items-center gap-8">
+                    <a href="/ui/chat" class="flex items-center gap-2.5 group">
+                        <span class="text-xl transition-transform group-hover:scale-110">🦠</span>
+                        <span class="text-lg font-semibold text-white font-mono tracking-tight">moldy</span>
                     </a>
-                    <div class="hidden md:block ml-10">
-                        <div class="flex items-baseline space-x-4">
-                            <a href="/ui/chat" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 {% if '/chat' in request.url.path %}bg-gray-700{% endif %}">
-                                Chat
-                            </a>
-                            <a href="/ui/dashboard" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 {% if '/dashboard' in request.url.path %}bg-gray-700{% endif %}">
-                                Dashboard
-                            </a>
-                            <a href="/docs" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700" target="_blank">
-                                API Docs
-                            </a>
-                        </div>
+                    <div class="hidden md:flex items-center gap-1">
+                        <a href="/ui/chat"
+                           class="px-3 py-1.5 rounded-md text-sm font-medium transition-all
+                                  {% if '/chat' in request.url.path %}text-accent bg-accent/10{% else %}text-gray-400 hover:text-white hover:bg-surface-600/50{% endif %}">
+                            Chat
+                        </a>
+                        <a href="/ui/dashboard"
+                           class="px-3 py-1.5 rounded-md text-sm font-medium transition-all
+                                  {% if '/dashboard' in request.url.path %}text-accent bg-accent/10{% else %}text-gray-400 hover:text-white hover:bg-surface-600/50{% endif %}">
+                            Dashboard
+                        </a>
+                        <a href="/docs" target="_blank"
+                           class="px-3 py-1.5 rounded-md text-sm font-medium text-gray-400 hover:text-white hover:bg-surface-600/50 transition-all">
+                            API
+                        </a>
                     </div>
                 </div>
-                <div class="flex items-center space-x-4">
-                    <span id="connection-status" class="text-sm text-gray-400">
-                        <span class="inline-block w-2 h-2 rounded-full bg-green-500 mr-1"></span>
-                        Connected
+                <div class="flex items-center gap-3">
+                    <span id="connection-status" class="flex items-center gap-1.5 text-xs font-mono text-gray-500">
+                        <span class="inline-block w-1.5 h-1.5 rounded-full bg-green-500 glow-dot"></span>
+                        <span>connected</span>
                     </span>
                 </div>
             </div>
@@ -180,18 +187,9 @@
     </nav>
 
     <!-- Main Content -->
-    <main class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+    <main class="flex-1 max-w-[1600px] w-full mx-auto">
         {% block content %}{% endblock %}
     </main>
-
-    <!-- Footer -->
-    <footer class="bg-gray-800 border-t border-gray-700 mt-auto">
-        <div class="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8">
-            <p class="text-center text-gray-400 text-sm">
-                Moldy Agent Orchestrator v{{ version | default('0.1.0') }}
-            </p>
-        </div>
-    </footer>
 
     {% block scripts %}{% endblock %}
 </body>

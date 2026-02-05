@@ -1,108 +1,134 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="flex h-[calc(100vh-4rem)] -mx-4 sm:-mx-6 lg:-mx-8 -my-6 overflow-hidden">
+<div class="flex h-[calc(100vh-3.5rem)] overflow-hidden">
     <!-- Mobile Menu Button -->
-    <button id="mobileMenuBtn" class="md:hidden fixed top-20 left-4 z-50 bg-gray-800 p-2 rounded-lg border border-gray-700">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+    <button id="mobileMenuBtn" class="md:hidden fixed top-16 left-3 z-50 bg-surface-700 p-2 rounded-lg border border-surface-600 text-gray-400 hover:text-white transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6h16M4 12h16M4 18h16"></path>
         </svg>
     </button>
 
     <!-- Sidebar -->
-    <aside id="sidebar" class="w-72 bg-gray-800 border-r border-gray-700 flex flex-col fixed md:relative inset-y-0 left-0 z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out mt-16 md:mt-0">
-        <!-- Header -->
-        <div class="p-4 border-b border-gray-700">
-            <h2 class="text-lg font-semibold text-white flex items-center">
-                <span class="mr-2">Channels</span>
-                <span id="onlineCount" class="text-xs bg-green-900 text-green-300 px-2 py-0.5 rounded-full">0 online</span>
-            </h2>
+    <aside id="sidebar" class="w-72 bg-surface-800 border-r border-surface-600/60 flex flex-col fixed md:relative inset-y-0 left-0 z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-out mt-14 md:mt-0">
+        <!-- Sidebar Header -->
+        <div class="p-4 border-b border-surface-600/60">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xs font-mono font-semibold text-gray-500 uppercase tracking-widest">Agents</h2>
+                <span id="onlineCount" class="text-[10px] font-mono text-accent/70 bg-accent/8 px-2 py-0.5 rounded-full">0 online</span>
+            </div>
         </div>
 
         <!-- Search -->
-        <div class="p-3 border-b border-gray-700">
-            <input type="text" id="agentSearch" placeholder="Search agents..."
-                class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-primary">
+        <div class="p-3">
+            <div class="relative">
+                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+                <input type="text" id="agentSearch" placeholder="Search..."
+                    class="w-full bg-surface-900 border border-surface-600/40 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-gray-600 focus:border-accent/30 transition-colors font-mono">
+            </div>
         </div>
 
         <!-- Channel List -->
-        <div id="channelList" class="flex-1 overflow-y-auto">
-            <!-- Channels with agents will be rendered here -->
+        <div id="channelList" class="flex-1 overflow-y-auto px-2">
+            <!-- Rendered by JS -->
         </div>
 
-        <!-- Manage Agents Button -->
-        <div class="p-3 border-t border-gray-700">
-            <a href="/ui/dashboard" class="block w-full bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm text-center">
-                Manage Agents
+        <!-- Footer -->
+        <div class="p-3 border-t border-surface-600/60">
+            <a href="/ui/dashboard" class="flex items-center justify-center gap-2 w-full bg-surface-700/50 hover:bg-surface-600/50 text-gray-400 hover:text-white px-4 py-2 rounded-lg text-xs font-mono transition-all">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path>
+                </svg>
+                Dashboard
             </a>
         </div>
     </aside>
 
     <!-- Sidebar Overlay (mobile) -->
-    <div id="sidebarOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-30 hidden md:hidden" onclick="toggleSidebar()"></div>
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 hidden md:hidden" onclick="toggleSidebar()"></div>
 
     <!-- Main Chat Area -->
-    <main id="mainArea" class="flex-1 flex flex-col bg-gray-900 min-h-0 overflow-hidden">
-        <!-- No Agent Selected State -->
+    <main id="mainArea" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <!-- Empty State -->
         <div id="noAgentSelected" class="flex-1 flex items-center justify-center">
-            <div class="text-center">
-                <div class="text-6xl mb-4">💬</div>
-                <h3 class="text-xl font-semibold text-white mb-2">Select an agent to start chatting</h3>
-                <p class="text-gray-400">Choose an agent from the sidebar to begin a conversation</p>
+            <div class="text-center animate-fade-in">
+                <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-surface-700/50 border border-surface-600/40 flex items-center justify-center">
+                    <svg class="w-8 h-8 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
+                    </svg>
+                </div>
+                <h3 class="text-lg font-semibold text-white mb-2">Select an agent</h3>
+                <p class="text-sm text-gray-500 font-mono">Choose from the sidebar to begin</p>
             </div>
         </div>
 
-        <!-- Chat Container (hidden initially) -->
+        <!-- Chat Container -->
         <div id="chatContainer" class="flex-1 flex flex-col hidden min-h-0 overflow-hidden">
             <!-- Chat Header -->
-            <header id="chatHeader" class="p-4 border-b border-gray-700 bg-gray-800 flex items-center justify-between">
-                <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-xl">
-                        🤖
+            <header id="chatHeader" class="px-5 py-3 border-b border-surface-600/60 bg-surface-800/60 backdrop-blur-sm flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="relative">
+                        <div class="w-9 h-9 rounded-xl bg-surface-700 border border-surface-600/60 flex items-center justify-center text-sm font-mono text-accent">
+                            <span id="chatAgentInitial">?</span>
+                        </div>
+                        <span id="chatAgentStatusDot" class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-surface-800 bg-gray-500"></span>
                     </div>
                     <div>
-                        <h3 id="chatAgentName" class="font-semibold text-white">Agent Name</h3>
-                        <div class="flex items-center space-x-2">
-                            <span id="chatAgentStatus" class="status-dot"></span>
-                            <span id="chatAgentStatusText" class="text-sm text-gray-400">offline</span>
+                        <h3 id="chatAgentName" class="font-semibold text-white text-sm">Agent Name</h3>
+                        <div class="flex items-center gap-1.5">
+                            <span id="chatAgentStatus" class="status-dot" style="width:6px;height:6px"></span>
+                            <span id="chatAgentStatusText" class="text-[11px] font-mono text-gray-500">offline</span>
                         </div>
                     </div>
                 </div>
-                <div class="flex items-center space-x-2">
-                    <button id="startStopBtn" onclick="toggleAgentStatus()" class="px-4 py-2 rounded-lg text-sm hidden">
+                <div class="flex items-center gap-2">
+                    <button id="startStopBtn" onclick="toggleAgentStatus()" class="px-3 py-1.5 rounded-lg text-xs font-mono hidden transition-all">
                         Start
                     </button>
-                    <a id="agentDetailsLink" href="#" class="text-gray-400 hover:text-white p-2">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    <a id="agentDetailsLink" href="#" class="text-gray-500 hover:text-white p-1.5 rounded-lg hover:bg-surface-600/50 transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                         </svg>
                     </a>
                 </div>
             </header>
 
             <!-- Messages -->
-            <div id="messages" class="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
-                <!-- Messages will be rendered here -->
+            <div id="messages" class="flex-1 overflow-y-auto px-5 py-4 space-y-4 min-h-0">
+                <!-- Rendered by JS -->
             </div>
 
             <!-- Typing Indicator -->
-            <div id="typingIndicator" class="px-4 py-2 hidden">
-                <span class="text-sm text-gray-400 typing-animation">Agent is thinking</span>
+            <div id="typingIndicator" class="px-5 py-2 hidden">
+                <div class="flex items-center gap-2">
+                    <div class="flex gap-1">
+                        <span class="typing-dot"></span>
+                        <span class="typing-dot"></span>
+                        <span class="typing-dot"></span>
+                    </div>
+                    <span class="text-xs font-mono text-gray-600">thinking</span>
+                </div>
             </div>
 
             <!-- Input Area -->
-            <div id="inputArea" class="p-4 border-t border-gray-700 bg-gray-800">
-                <form id="messageForm" class="flex space-x-3">
+            <div id="inputArea" class="px-5 py-4 border-t border-surface-600/40">
+                <form id="messageForm" class="relative">
                     <textarea id="messageInput" rows="1"
-                        class="flex-1 bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white placeholder-gray-400 resize-none focus:outline-none focus:border-primary disabled:opacity-50"
-                        placeholder="Type a message... (Enter to send, Shift+Enter for newline)"></textarea>
+                        class="w-full bg-surface-700/50 border border-surface-600/60 rounded-xl px-4 py-3 pr-14 text-sm text-white placeholder-gray-600 resize-none focus:border-accent/30 transition-all font-mono disabled:opacity-40"
+                        placeholder="Send a message..."></textarea>
                     <button type="submit" id="sendBtn"
-                        class="bg-primary hover:bg-indigo-600 text-white px-6 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
-                        Send
+                        class="absolute right-2 bottom-2 w-9 h-9 flex items-center justify-center rounded-lg bg-accent hover:bg-accent-dim text-surface-900 transition-all disabled:opacity-30 disabled:cursor-not-allowed">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7"></path>
+                        </svg>
                     </button>
                 </form>
-                <p id="offlineMessage" class="text-sm text-yellow-400 mt-2 hidden">
-                    Agent is offline. Start the agent to send messages.
+                <p id="offlineMessage" class="text-[11px] font-mono text-glow-amber/70 mt-2 hidden flex items-center gap-1.5">
+                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+                    agent offline — start it to send messages
                 </p>
             </div>
         </div>
@@ -111,7 +137,6 @@
 {% endblock %}
 
 {% block scripts %}
-<!-- Marked.js for markdown rendering -->
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script>
 // =============================================================================
@@ -119,7 +144,6 @@
 // =============================================================================
 
 const ChatApp = {
-    // State
     ws: null,
     reconnectAttempts: 0,
     maxReconnectAttempts: 10,
@@ -130,7 +154,6 @@ const ChatApp = {
     unreadCounts: new Map(),
     collapsedChannels: new Set(),
 
-    // DOM Elements
     elements: {
         channelList: document.getElementById('channelList'),
         agentSearch: document.getElementById('agentSearch'),
@@ -139,8 +162,10 @@ const ChatApp = {
         chatContainer: document.getElementById('chatContainer'),
         chatHeader: document.getElementById('chatHeader'),
         chatAgentName: document.getElementById('chatAgentName'),
+        chatAgentInitial: document.getElementById('chatAgentInitial'),
         chatAgentStatus: document.getElementById('chatAgentStatus'),
         chatAgentStatusText: document.getElementById('chatAgentStatusText'),
+        chatAgentStatusDot: document.getElementById('chatAgentStatusDot'),
         startStopBtn: document.getElementById('startStopBtn'),
         agentDetailsLink: document.getElementById('agentDetailsLink'),
         messages: document.getElementById('messages'),
@@ -154,131 +179,71 @@ const ChatApp = {
         mobileMenuBtn: document.getElementById('mobileMenuBtn'),
     },
 
-    // Initialize
     init() {
         this.setupEventListeners();
         this.connect();
         this.loadUnreadCounts();
-
-        // Check for pre-selected agent
         const selectedAgentId = '{{ selected_agent_id }}' || null;
         if (selectedAgentId && selectedAgentId !== 'None') {
             this.currentAgentId = selectedAgentId;
         }
     },
 
-    // WebSocket Connection
+    // === WebSocket ===
     connect() {
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         const wsUrl = `${protocol}//${window.location.host}/ui/ws/global`;
-
         this.ws = new WebSocket(wsUrl);
 
         this.ws.onopen = () => {
-            console.log('WebSocket connected');
             this.reconnectAttempts = 0;
             this.updateConnectionStatus(true);
-
-            // Subscribe to current agent if any
             if (this.currentAgentId) {
                 this.subscribe(this.currentAgentId);
                 this.loadMessageHistory(this.currentAgentId);
             }
         };
-
-        this.ws.onmessage = (event) => {
-            const data = JSON.parse(event.data);
-            this.handleMessage(data);
-        };
-
-        this.ws.onclose = () => {
-            console.log('WebSocket closed');
-            this.updateConnectionStatus(false);
-            this.scheduleReconnect();
-        };
-
-        this.ws.onerror = (error) => {
-            console.error('WebSocket error:', error);
-        };
+        this.ws.onmessage = (event) => this.handleMessage(JSON.parse(event.data));
+        this.ws.onclose = () => { this.updateConnectionStatus(false); this.scheduleReconnect(); };
+        this.ws.onerror = (error) => console.error('WebSocket error:', error);
     },
 
     scheduleReconnect() {
         if (this.reconnectAttempts < this.maxReconnectAttempts) {
             const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000);
             this.reconnectAttempts++;
-            console.log(`Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts})`);
             setTimeout(() => this.connect(), delay);
         }
     },
 
     handleMessage(data) {
-        console.log('WebSocket message received:', data.type, data);
         switch (data.type) {
-            case 'agents_list':
-                this.handleAgentsList(data.agents);
-                break;
-            case 'channels_list':
-                console.log('Channels received:', data.channels);
-                this.handleChannelsList(data.channels);
-                break;
-            case 'agent_status':
-                this.handleAgentStatus(data.agent_id, data.status, data.last_active_at);
-                break;
-            case 'message':
-                this.handleIncomingMessage(data.agent_id, data.role, data.content, data.metadata);
-                break;
-            case 'message_history':
-                this.handleMessageHistory(data.agent_id, data.messages);
-                break;
-            case 'typing':
-                this.handleTypingIndicator(data.agent_id, data.is_typing);
-                break;
-            case 'subscribed':
-                console.log('Subscribed to agent:', data.agent_id);
-                break;
-            case 'subscribed_channel':
-                console.log('Subscribed to channel:', data.channel_name);
-                break;
-            case 'error':
-                this.showError(data.message);
-                break;
-            case 'pong':
-                // Heartbeat response
-                break;
+            case 'agents_list': this.handleAgentsList(data.agents); break;
+            case 'channels_list': this.handleChannelsList(data.channels); break;
+            case 'agent_status': this.handleAgentStatus(data.agent_id, data.status, data.last_active_at); break;
+            case 'message': this.handleIncomingMessage(data.agent_id, data.role, data.content, data.metadata); break;
+            case 'message_history': this.handleMessageHistory(data.agent_id, data.messages); break;
+            case 'typing': this.handleTypingIndicator(data.agent_id, data.is_typing); break;
+            case 'error': this.showError(data.message); break;
         }
     },
 
-    // Agent List Handling
+    // === Agent List ===
     handleAgentsList(agents) {
         this.agents.clear();
-        agents.forEach(agent => {
-            this.agents.set(agent.id, agent);
-        });
+        agents.forEach(a => this.agents.set(a.id, a));
         this.renderChannelList();
         this.updateOnlineCount();
-
-        // If we have a pre-selected agent, select it
-        if (this.currentAgentId && this.agents.has(this.currentAgentId)) {
-            this.selectAgent(this.currentAgentId);
-        }
+        if (this.currentAgentId && this.agents.has(this.currentAgentId)) this.selectAgent(this.currentAgentId);
     },
 
     handleChannelsList(channels) {
         this.channels = channels;
-        // Update agents map from channel data
         this.agents.clear();
-        channels.forEach(channel => {
-            (channel.agents || []).forEach(agent => {
-                this.agents.set(agent.id, {...agent, channels: [channel.name]});
-            });
-        });
+        channels.forEach(ch => (ch.agents || []).forEach(a => this.agents.set(a.id, {...a, channels: [ch.name]})));
         this.renderChannelList();
         this.updateOnlineCount();
-
-        // If we have a pre-selected agent, select it
-        if (this.currentAgentId && this.agents.has(this.currentAgentId)) {
-            this.selectAgent(this.currentAgentId);
-        }
+        if (this.currentAgentId && this.agents.has(this.currentAgentId)) this.selectAgent(this.currentAgentId);
     },
 
     handleAgentStatus(agentId, status, lastActiveAt) {
@@ -288,148 +253,89 @@ const ChatApp = {
             agent.last_active_at = lastActiveAt;
             this.renderChannelList();
             this.updateOnlineCount();
-
-            // Update chat header if this is the current agent
-            if (agentId === this.currentAgentId) {
-                this.updateChatHeader(agent);
-            }
+            if (agentId === this.currentAgentId) this.updateChatHeader(agent);
         }
     },
 
     toggleChannel(channelName) {
-        if (this.collapsedChannels.has(channelName)) {
-            this.collapsedChannels.delete(channelName);
-        } else {
-            this.collapsedChannels.add(channelName);
-        }
+        this.collapsedChannels.has(channelName) ? this.collapsedChannels.delete(channelName) : this.collapsedChannels.add(channelName);
         this.renderChannelList();
     },
 
     renderChannelList() {
         const searchTerm = this.elements.agentSearch.value.toLowerCase();
-
-        // Group agents by channel
         const channelMap = new Map();
 
-        // Initialize channels from the channels list
-        this.channels.forEach(channel => {
-            channelMap.set(channel.name, {
-                ...channel,
-                agents: []
-            });
-        });
+        this.channels.forEach(ch => channelMap.set(ch.name, { ...ch, agents: [] }));
+        if (!channelMap.has('general')) channelMap.set('general', { name: 'general', description: 'Default channel', is_default: true, agents: [] });
 
-        // Ensure "general" exists
-        if (!channelMap.has('general')) {
-            channelMap.set('general', {
-                name: 'general',
-                description: 'Default channel',
-                is_default: true,
-                agents: []
-            });
-        }
-
-        // Add agents to their channels
         Array.from(this.agents.values()).forEach(agent => {
-            const agentChannels = agent.channels || ['general'];
-            agentChannels.forEach(channelName => {
-                if (!channelMap.has(channelName)) {
-                    channelMap.set(channelName, {
-                        name: channelName,
-                        description: null,
-                        is_default: false,
-                        agents: []
-                    });
-                }
-                if (!searchTerm || agent.name.toLowerCase().includes(searchTerm)) {
-                    channelMap.get(channelName).agents.push(agent);
-                }
+            (agent.channels || ['general']).forEach(chName => {
+                if (!channelMap.has(chName)) channelMap.set(chName, { name: chName, description: null, is_default: false, agents: [] });
+                if (!searchTerm || agent.name.toLowerCase().includes(searchTerm)) channelMap.get(chName).agents.push(agent);
             });
         });
 
-        // Sort channels: default first, then alphabetical
-        const sortedChannels = Array.from(channelMap.values()).sort((a, b) => {
-            if (a.is_default && !b.is_default) return -1;
-            if (b.is_default && !a.is_default) return 1;
+        const sorted = Array.from(channelMap.values()).sort((a, b) => {
+            if (a.is_default !== b.is_default) return a.is_default ? -1 : 1;
             return a.name.localeCompare(b.name);
         });
+        sorted.forEach(ch => ch.agents.sort((a, b) => {
+            if ((a.status === 'active') !== (b.status === 'active')) return a.status === 'active' ? -1 : 1;
+            return a.name.localeCompare(b.name);
+        }));
 
-        // Sort agents within each channel: online first, then alphabetical
-        sortedChannels.forEach(channel => {
-            channel.agents.sort((a, b) => {
-                if (a.status === 'active' && b.status !== 'active') return -1;
-                if (b.status === 'active' && a.status !== 'active') return 1;
-                return a.name.localeCompare(b.name);
-            });
-        });
-
-        this.elements.channelList.innerHTML = sortedChannels.map(channel => {
-            const isCollapsed = this.collapsedChannels.has(channel.name);
-            const onlineCount = channel.agents.filter(a => a.status === 'active').length;
-
+        this.elements.channelList.innerHTML = sorted.map(ch => {
+            const collapsed = this.collapsedChannels.has(ch.name);
+            const online = ch.agents.filter(a => a.status === 'active').length;
             return `
-                <div class="channel-group">
-                    <button
-                        onclick="ChatApp.toggleChannel('${channel.name}')"
-                        class="w-full p-3 flex items-center justify-between hover:bg-gray-700 transition-colors text-left border-b border-gray-700"
-                    >
-                        <div class="flex items-center space-x-2">
-                            <svg class="w-4 h-4 transition-transform ${isCollapsed ? '' : 'rotate-90'}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="mb-1">
+                    <button onclick="ChatApp.toggleChannel('${ch.name}')"
+                        class="w-full px-3 py-2 flex items-center justify-between hover:bg-surface-700/50 rounded-lg transition-colors group">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-3 h-3 text-gray-600 transition-transform ${collapsed ? '' : 'rotate-90'}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                             </svg>
-                            <span class="text-gray-400">#</span>
-                            <span class="font-medium text-white">${channel.name}</span>
+                            <span class="text-xs font-mono text-gray-500 group-hover:text-gray-400">#</span>
+                            <span class="text-sm font-medium text-gray-300 group-hover:text-white">${ch.name}</span>
                         </div>
-                        <div class="flex items-center space-x-2">
-                            ${onlineCount > 0 ? `<span class="text-xs bg-green-900 text-green-300 px-2 py-0.5 rounded-full">${onlineCount}</span>` : ''}
-                            <span class="text-xs text-gray-500">${channel.agents.length}</span>
+                        <div class="flex items-center gap-1.5">
+                            ${online > 0 ? `<span class="w-1.5 h-1.5 rounded-full bg-accent glow-dot"></span>` : ''}
+                            <span class="text-[10px] font-mono text-gray-600">${ch.agents.length}</span>
                         </div>
                     </button>
-                    ${!isCollapsed ? `
-                        <div class="channel-agents">
-                            ${channel.agents.map(agent => this.renderAgentItem(agent)).join('')}
-                        </div>
-                    ` : ''}
-                </div>
-            `;
+                    ${!collapsed ? `<div class="ml-1">${ch.agents.map(a => this.renderAgentItem(a)).join('')}</div>` : ''}
+                </div>`;
         }).join('');
     },
 
     renderAgentItem(agent) {
-        const isSelected = agent.id === this.currentAgentId;
+        const selected = agent.id === this.currentAgentId;
         const unread = this.unreadCounts.get(agent.id) || 0;
-        const statusClass = this.getStatusClass(agent.status);
+        const statusColor = this.getStatusColor(agent.status);
+        const initial = agent.name.charAt(0).toUpperCase();
 
         return `
-            <button
-                onclick="ChatApp.selectAgent('${agent.id}')"
-                class="w-full p-3 pl-8 flex items-center space-x-3 hover:bg-gray-700 transition-colors ${isSelected ? 'bg-gray-700' : ''}"
-            >
-                <div class="relative">
-                    <div class="w-8 h-8 rounded-full bg-gray-600 flex items-center justify-center text-sm">
-                        🤖
+            <button onclick="ChatApp.selectAgent('${agent.id}')"
+                class="w-full px-3 py-2 flex items-center gap-3 rounded-lg transition-all
+                       ${selected ? 'bg-accent/8 border border-accent/15' : 'hover:bg-surface-700/40 border border-transparent'}">
+                <div class="relative flex-shrink-0">
+                    <div class="w-8 h-8 rounded-lg bg-surface-600/50 flex items-center justify-center text-xs font-mono ${selected ? 'text-accent' : 'text-gray-400'}">
+                        ${initial}
                     </div>
-                    <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-gray-800 ${statusClass}"></span>
+                    <span class="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border-[1.5px] border-surface-800 ${statusColor}"></span>
                 </div>
                 <div class="flex-1 text-left min-w-0">
-                    <div class="font-medium text-white text-sm truncate">${agent.name}</div>
-                    <div class="text-xs text-gray-400 truncate">${agent.role || 'No role'}</div>
+                    <div class="text-sm font-medium truncate ${selected ? 'text-white' : 'text-gray-300'}">${agent.name}</div>
+                    <div class="text-[11px] font-mono text-gray-600 truncate">${agent.role || 'no role'}</div>
                 </div>
-                ${agent.auto_start ? '<span class="text-xs text-blue-400" title="Auto-start enabled">A</span>' : ''}
-                ${unread > 0 ? `<span class="unread-badge flex items-center justify-center text-white">${unread}</span>` : ''}
-            </button>
-        `;
+                ${unread > 0 ? `<span class="unread-badge text-white">${unread}</span>` : ''}
+            </button>`;
     },
 
-    getStatusClass(status) {
-        switch (status) {
-            case 'active': return 'bg-green-500';
-            case 'starting': return 'bg-yellow-500 animate-pulse';
-            case 'stopping': return 'bg-yellow-500';
-            case 'error': return 'bg-red-500';
-            case 'terminated': return 'bg-red-500';
-            default: return 'bg-gray-500';
-        }
+    getStatusColor(status) {
+        const map = { active: 'bg-accent', starting: 'bg-glow-amber animate-pulse-glow', stopping: 'bg-glow-amber', error: 'bg-glow-rose', terminated: 'bg-glow-rose' };
+        return map[status] || 'bg-gray-600';
     },
 
     updateOnlineCount() {
@@ -437,286 +343,211 @@ const ChatApp = {
         this.elements.onlineCount.textContent = `${online} online`;
     },
 
-    // Agent Selection
+    // === Agent Selection ===
     selectAgent(agentId) {
-        // Unsubscribe from previous agent
-        if (this.currentAgentId && this.currentAgentId !== agentId) {
-            this.unsubscribe(this.currentAgentId);
-        }
-
+        if (this.currentAgentId && this.currentAgentId !== agentId) this.unsubscribe(this.currentAgentId);
         this.currentAgentId = agentId;
         const agent = this.agents.get(agentId);
-
         if (!agent) return;
 
-        // Update URL without reload
         history.pushState(null, '', `/ui/chat/${agentId}`);
-
-        // Show chat container
         this.elements.noAgentSelected.classList.add('hidden');
         this.elements.chatContainer.classList.remove('hidden');
-
-        // Update header
         this.updateChatHeader(agent);
-
-        // Clear and load messages
-        this.elements.messages.innerHTML = '<div class="text-center text-gray-500 py-8">Loading messages...</div>';
-
-        // Subscribe and load history
+        this.elements.messages.innerHTML = `
+            <div class="flex items-center justify-center py-12">
+                <div class="flex items-center gap-2 text-gray-600 text-xs font-mono">
+                    <div class="w-3 h-3 border border-gray-600 border-t-accent rounded-full animate-spin"></div>
+                    loading
+                </div>
+            </div>`;
         this.subscribe(agentId);
         this.loadMessageHistory(agentId);
-
-        // Mark as read
         this.markAsRead(agentId);
         this.renderChannelList();
-
-        // Close sidebar on mobile
-        if (window.innerWidth < 768) {
-            this.toggleSidebar();
-        }
+        if (window.innerWidth < 768) this.toggleSidebar();
     },
 
     updateChatHeader(agent) {
         this.elements.chatAgentName.textContent = agent.name;
-        this.elements.chatAgentStatus.className = `status-dot ${this.getStatusClass(agent.status)}`;
+        this.elements.chatAgentInitial.textContent = agent.name.charAt(0).toUpperCase();
+        const statusColor = this.getStatusColor(agent.status);
+        this.elements.chatAgentStatus.className = `status-dot ${statusColor}`;
+        this.elements.chatAgentStatus.style.width = '6px';
+        this.elements.chatAgentStatus.style.height = '6px';
+        this.elements.chatAgentStatusDot.className = `absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-surface-800 ${statusColor}`;
         this.elements.chatAgentStatusText.textContent = agent.status;
         this.elements.agentDetailsLink.href = `/ui/agents/${agent.id}`;
 
-        // Update start/stop button
         const btn = this.elements.startStopBtn;
         if (agent.status === 'active') {
             btn.textContent = 'Stop';
-            btn.className = 'px-4 py-2 rounded-lg text-sm bg-yellow-600 hover:bg-yellow-700 text-white';
+            btn.className = 'px-3 py-1.5 rounded-lg text-xs font-mono bg-glow-amber/15 text-glow-amber hover:bg-glow-amber/25 transition-all';
         } else if (agent.status === 'stopped' || agent.status === 'created') {
             btn.textContent = 'Start';
-            btn.className = 'px-4 py-2 rounded-lg text-sm bg-green-600 hover:bg-green-700 text-white';
-        } else {
-            btn.classList.add('hidden');
-            return;
-        }
+            btn.className = 'px-3 py-1.5 rounded-lg text-xs font-mono bg-accent/15 text-accent hover:bg-accent/25 transition-all';
+        } else { btn.classList.add('hidden'); return; }
         btn.classList.remove('hidden');
 
-        // Update input state
         const isActive = agent.status === 'active';
         this.elements.messageInput.disabled = !isActive;
         this.elements.sendBtn.disabled = !isActive;
         this.elements.offlineMessage.classList.toggle('hidden', isActive);
     },
 
-    // WebSocket Commands
+    // === WebSocket Commands ===
     subscribe(agentId) {
-        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            this.ws.send(JSON.stringify({ type: 'subscribe', agent_id: agentId }));
-        }
+        if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: 'subscribe', agent_id: agentId }));
     },
-
     unsubscribe(agentId) {
-        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            this.ws.send(JSON.stringify({ type: 'unsubscribe', agent_id: agentId }));
-        }
+        if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: 'unsubscribe', agent_id: agentId }));
     },
-
     loadMessageHistory(agentId) {
-        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            this.ws.send(JSON.stringify({
-                type: 'get_messages',
-                agent_id: agentId,
-                limit: 50
-            }));
-        }
+        if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: 'get_messages', agent_id: agentId, limit: 50 }));
     },
 
-    // Message Handling
+    // === Messages ===
     handleMessageHistory(agentId, messages) {
         if (agentId !== this.currentAgentId) return;
+        const ordered = [...messages].reverse();
+        this.messages.set(agentId, ordered);
 
-        // Messages come from API in descending order (newest first)
-        // Reverse to show oldest first for proper chat flow
-        const orderedMessages = [...messages].reverse();
-        this.messages.set(agentId, orderedMessages);
-
-        if (orderedMessages.length === 0) {
+        if (ordered.length === 0) {
             const agent = this.agents.get(agentId);
             this.elements.messages.innerHTML = `
-                <div class="text-center text-gray-500 py-8">
-                    <p>No messages yet. Say hello to ${agent?.name || 'the agent'}!</p>
-                </div>
-            `;
+                <div class="flex items-center justify-center py-16 animate-fade-in">
+                    <div class="text-center">
+                        <div class="text-3xl mb-3 opacity-30">~</div>
+                        <p class="text-sm text-gray-600 font-mono">no messages yet</p>
+                        <p class="text-xs text-gray-700 font-mono mt-1">say hello to ${agent?.name || 'the agent'}</p>
+                    </div>
+                </div>`;
         } else {
-            this.renderMessages(orderedMessages);
+            this.renderMessages(ordered);
         }
     },
 
     handleIncomingMessage(agentId, role, content, metadata) {
-        // Add to messages cache
         const agentMessages = this.messages.get(agentId) || [];
         agentMessages.push({ role, content, metadata, created_at: new Date().toISOString() });
         this.messages.set(agentId, agentMessages);
 
-        // If this is the current agent, render the message
         if (agentId === this.currentAgentId) {
-            this.addMessageToUI(role, content, metadata);
+            this.addMessageToUI(role, content);
         } else {
-            // Increment unread count
-            const current = this.unreadCounts.get(agentId) || 0;
-            this.unreadCounts.set(agentId, current + 1);
+            this.unreadCounts.set(agentId, (this.unreadCounts.get(agentId) || 0) + 1);
             this.saveUnreadCounts();
             this.renderChannelList();
         }
     },
 
     renderMessages(messages) {
-        this.elements.messages.innerHTML = messages.map(msg => this.renderMessage(msg.role, msg.content)).join('');
+        this.elements.messages.innerHTML = messages.map((msg, i) => this.renderMessage(msg.role, msg.content, i)).join('');
         this.scrollToBottom();
     },
 
-    renderMessage(role, content) {
+    renderMessage(role, content, index = 0) {
         const isUser = role === 'user';
-        const bubbleClass = isUser ? 'bg-primary text-white' : 'bg-gray-700 text-gray-100';
-        const alignClass = isUser ? 'justify-end' : 'justify-start';
+        const delay = Math.min(index * 30, 300);
 
-        // Render markdown for assistant messages, plain text for user
-        let renderedContent;
         if (isUser) {
-            renderedContent = `<div class="whitespace-pre-wrap">${this.escapeHtml(content)}</div>`;
+            return `
+                <div class="chat-message flex justify-end" style="animation-delay: ${delay}ms">
+                    <div class="max-w-[75%] bg-accent/10 border border-accent/15 rounded-2xl rounded-br-md px-4 py-2.5">
+                        <div class="text-[10px] font-mono text-accent/50 mb-1">you</div>
+                        <div class="text-sm text-gray-200 whitespace-pre-wrap">${this.escapeHtml(content)}</div>
+                    </div>
+                </div>`;
         } else {
-            renderedContent = `<div class="prose prose-invert prose-sm max-w-none">${this.renderMarkdown(content)}</div>`;
+            const agentName = this.agents.get(this.currentAgentId)?.name || 'agent';
+            return `
+                <div class="chat-message flex justify-start" style="animation-delay: ${delay}ms">
+                    <div class="max-w-[80%]">
+                        <div class="text-[10px] font-mono text-gray-600 mb-1 ml-1">${agentName}</div>
+                        <div class="bg-surface-700/50 border border-surface-600/40 rounded-2xl rounded-bl-md px-4 py-2.5">
+                            <div class="prose-terminal">${this.renderMarkdown(content)}</div>
+                        </div>
+                    </div>
+                </div>`;
         }
-
-        return `
-            <div class="chat-message flex ${alignClass}">
-                <div class="max-w-[70%] ${bubbleClass} rounded-lg px-4 py-2">
-                    <div class="text-xs opacity-75 mb-1">${isUser ? 'You' : (this.agents.get(this.currentAgentId)?.name || 'Agent')}</div>
-                    ${renderedContent}
-                </div>
-            </div>
-        `;
     },
 
     renderMarkdown(content) {
         if (typeof marked !== 'undefined') {
-            // Configure marked for safe rendering
-            marked.setOptions({
-                breaks: true,  // Convert \n to <br>
-                gfm: true,     // GitHub Flavored Markdown
-            });
+            marked.setOptions({ breaks: true, gfm: true });
             return marked.parse(content);
         }
-        // Fallback to escaped HTML with preserved whitespace
         return `<div class="whitespace-pre-wrap">${this.escapeHtml(content)}</div>`;
     },
 
-    addMessageToUI(role, content, metadata) {
-        // Remove placeholder if present
-        const placeholder = this.elements.messages.querySelector('.text-center');
-        if (placeholder) {
-            placeholder.remove();
-        }
-
-        const messageHtml = this.renderMessage(role, content);
-        this.elements.messages.insertAdjacentHTML('beforeend', messageHtml);
+    addMessageToUI(role, content) {
+        const placeholder = this.elements.messages.querySelector('.text-center, .flex.items-center.justify-center');
+        if (placeholder) placeholder.remove();
+        this.elements.messages.insertAdjacentHTML('beforeend', this.renderMessage(role, content));
         this.scrollToBottom();
     },
 
     scrollToBottom() {
-        this.elements.messages.scrollTop = this.elements.messages.scrollHeight;
+        requestAnimationFrame(() => { this.elements.messages.scrollTop = this.elements.messages.scrollHeight; });
     },
 
-    // Send Message
+    // === Send ===
     async sendMessage(content) {
         if (!content.trim() || !this.currentAgentId) return;
-
         const agent = this.agents.get(this.currentAgentId);
-        if (!agent || agent.status !== 'active') {
-            this.showError('Agent is not active');
-            return;
-        }
+        if (!agent || agent.status !== 'active') { this.showError('Agent is not active'); return; }
 
-        // Optimistic UI update
         this.addMessageToUI('user', content);
         this.elements.messageInput.value = '';
         this.autoResizeTextarea();
 
-        // Send via WebSocket
-        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            this.ws.send(JSON.stringify({
-                type: 'message',
-                agent_id: this.currentAgentId,
-                content: content
-            }));
+        if (this.ws?.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ type: 'message', agent_id: this.currentAgentId, content }));
         }
     },
 
-    // Typing Indicator
+    // === Typing ===
     handleTypingIndicator(agentId, isTyping) {
         if (agentId !== this.currentAgentId) return;
-
         this.elements.typingIndicator.classList.toggle('hidden', !isTyping);
-        if (isTyping) {
-            this.scrollToBottom();
-        }
+        if (isTyping) this.scrollToBottom();
     },
 
-    // Unread Tracking
+    // === Unread ===
     loadUnreadCounts() {
-        try {
-            const stored = localStorage.getItem('moldy_unread');
-            if (stored) {
-                const data = JSON.parse(stored);
-                Object.entries(data).forEach(([id, count]) => {
-                    this.unreadCounts.set(id, count);
-                });
-            }
-        } catch (e) {
-            console.error('Failed to load unread counts:', e);
-        }
+        try { const s = localStorage.getItem('moldy_unread'); if (s) Object.entries(JSON.parse(s)).forEach(([id, c]) => this.unreadCounts.set(id, c)); } catch {}
     },
-
     saveUnreadCounts() {
-        try {
-            const data = Object.fromEntries(this.unreadCounts);
-            localStorage.setItem('moldy_unread', JSON.stringify(data));
-        } catch (e) {
-            console.error('Failed to save unread counts:', e);
-        }
+        try { localStorage.setItem('moldy_unread', JSON.stringify(Object.fromEntries(this.unreadCounts))); } catch {}
     },
+    markAsRead(agentId) { this.unreadCounts.set(agentId, 0); this.saveUnreadCounts(); },
 
-    markAsRead(agentId) {
-        this.unreadCounts.set(agentId, 0);
-        this.saveUnreadCounts();
-    },
-
-    // UI Helpers
+    // === UI ===
     updateConnectionStatus(connected) {
-        const statusEl = document.getElementById('connection-status');
-        if (statusEl) {
-            const dot = statusEl.querySelector('span');
-            if (connected) {
-                dot.className = 'inline-block w-2 h-2 rounded-full bg-green-500 mr-1';
-                statusEl.lastChild.textContent = 'Connected';
-            } else {
-                dot.className = 'inline-block w-2 h-2 rounded-full bg-red-500 mr-1';
-                statusEl.lastChild.textContent = 'Disconnected';
-            }
-        }
+        const el = document.getElementById('connection-status');
+        if (!el) return;
+        const dot = el.querySelector('span');
+        const text = el.querySelector('span:last-child');
+        if (connected) { dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-green-500 glow-dot'; text.textContent = 'connected'; }
+        else { dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-glow-rose glow-dot'; text.textContent = 'reconnecting'; }
     },
 
     showError(message) {
         console.error(message);
-        // Could add toast notification here
-        alert(message);
+        // Toast-style error
+        const toast = document.createElement('div');
+        toast.className = 'fixed bottom-6 right-6 z-50 bg-glow-rose/15 border border-glow-rose/25 text-glow-rose px-4 py-2.5 rounded-xl text-sm font-mono animate-fade-in';
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(() => toast.remove(), 300); }, 4000);
     },
 
-    escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-    },
+    escapeHtml(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; },
 
     autoResizeTextarea() {
-        const textarea = this.elements.messageInput;
-        textarea.style.height = 'auto';
-        textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px';
+        const ta = this.elements.messageInput;
+        ta.style.height = 'auto';
+        ta.style.height = Math.min(ta.scrollHeight, 150) + 'px';
     },
 
     toggleSidebar() {
@@ -724,71 +555,35 @@ const ChatApp = {
         this.elements.sidebarOverlay.classList.toggle('hidden');
     },
 
-    // Event Listeners
     setupEventListeners() {
-        // Message form
-        this.elements.messageForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            this.sendMessage(this.elements.messageInput.value);
-        });
-
-        // Keyboard handling
-        this.elements.messageInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                this.sendMessage(this.elements.messageInput.value);
-            }
-        });
-
-        // Auto-resize textarea
+        this.elements.messageForm.addEventListener('submit', (e) => { e.preventDefault(); this.sendMessage(this.elements.messageInput.value); });
+        this.elements.messageInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.sendMessage(this.elements.messageInput.value); } });
         this.elements.messageInput.addEventListener('input', () => this.autoResizeTextarea());
-
-        // Agent search
         this.elements.agentSearch.addEventListener('input', () => this.renderChannelList());
-
-        // Mobile menu
         this.elements.mobileMenuBtn.addEventListener('click', () => this.toggleSidebar());
-
-        // Heartbeat
-        setInterval(() => {
-            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-                this.ws.send(JSON.stringify({ type: 'ping' }));
-            }
-        }, 30000);
+        setInterval(() => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: 'ping' })); }, 30000);
     }
 };
 
-// Toggle agent status (start/stop)
 async function toggleAgentStatus() {
     const agentId = ChatApp.currentAgentId;
     const agent = ChatApp.agents.get(agentId);
     if (!agent) return;
-
     const action = agent.status === 'active' ? 'stop' : 'start';
-
     try {
         const response = await fetch(`/agents/${agentId}/${action}`, {
             method: 'POST',
-            headers: {
-                'Authorization': 'Bearer ' + (localStorage.getItem('token') || '')
-            }
+            headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('token') || '') }
         });
-
         if (!response.ok) {
             const error = await response.json();
             ChatApp.showError(error.detail || error.message || 'Failed to toggle agent');
         }
-    } catch (error) {
-        ChatApp.showError('Error: ' + error.message);
-    }
+    } catch (error) { ChatApp.showError('Error: ' + error.message); }
 }
 
-// Toggle sidebar (global function for onclick)
-function toggleSidebar() {
-    ChatApp.toggleSidebar();
-}
+function toggleSidebar() { ChatApp.toggleSidebar(); }
 
-// Initialize on load
 document.addEventListener('DOMContentLoaded', () => ChatApp.init());
 </script>
 {% endblock %}
